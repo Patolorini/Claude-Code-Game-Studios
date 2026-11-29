@@ -287,7 +287,7 @@ window.CONFIG = {
   workFps: { value: 7, min: 2, max: 16, step: 1 },            // fotogrammi al secondo dell'animazione di lavoro degli operatori alla macchina
   handOff: { value: 0.6, min: 0.3, max: 1.2, step: 0.05 },     // a che distanza dall'operatore si ferma il magazziniere per prendere il pezzo finito
   cheerTime: { value: 2.5, min: 0.5, max: 10, step: 0.5 },    // secondi che l'operatore tiene il pezzo finito alzato al cielo prima di posarlo a terra davanti a sé
-  liftTime: { value: 0.9, min: 0.2, max: 3, step: 0.1 },       // secondi che il magazziniere impiega a prendere il pezzo finito e alzarlo sopra la testa
+  liftTime: { value: 1.3, min: 0.2, max: 3, step: 0.1 },       // secondi che il magazziniere impiega a prendere il pezzo finito e alzarlo sopra la testa
   hairColours: { value: 1, min: 0, max: 1, step: 1 },          // 1: gli operatori hanno colori di capelli diversi tra loro (biondo, ramato, grigio, castano, nero), sulle stesse immagini e animazioni
   walkStride: { value: 0.8, min: 0.4, max: 1.6, step: 0.05 },  // strada percorsa in un passo completo (8 fotogrammi), in altezze della persona: le gambe seguono il terreno, non il tempo
   walkTurnK: { value: 0.3, min: 0, max: 0.9, step: 0.05 },     // quanto deve cambiare la direzione prima che una persona si giri (evita lo scatto avanti-indietro tra vista davanti e di spalle)

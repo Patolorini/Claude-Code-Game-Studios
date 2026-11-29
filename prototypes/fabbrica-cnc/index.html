@@ -5,7 +5,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Workline Factory</title>
 <style>
@@ -72,8 +72,16 @@ ROTATE.style.cssText = 'position:fixed;left:0;right:0;top:12%;text-align:center;
 document.body.appendChild(ROTATE);
 function rotateHint() { ROTATE.style.display = innerHeight > innerWidth * 1.15 && innerWidth < 900 ? 'block' : 'none'; }
 addEventListener('resize', () => { fit(); rotateHint(); }); fit(); rotateHint();
+function lockLandscape() { /* a phone game is played sideways: the app asks the phone to keep it so (a browser only allows it in full screen, and says no otherwise) */
+  try { const C = window.Capacitor, SO = C && C.Plugins && C.Plugins.ScreenOrientation; if (SO) { SO.lock({ orientation: 'landscape' }); return; } if (screen.orientation && screen.orientation.lock) { const r = screen.orientation.lock('landscape'); if (r && r.catch) r.catch(() => { /* not allowed here */ }); } } catch (_) { /* no lock available */ }
+}
+lockLandscape(); addEventListener('pointerdown', lockLandscape, { once: true });
 function clear(c) { ctx.fillStyle = c; ctx.fillRect(0, 0, W, H); }
 function phoneSize(size) { return SMALL() && size < tune.phoneMinText ? Math.min(tune.phoneMinText, size * tune.phoneTextGrow) : size; } // on a phone small text grows
+function textFit(s, x, y, maxW, size, c, align = 'center', weight = 'bold') { // a label that must fit a width: the size shrinks a little (never under 9) until it does
+  let k = size; ctx.font = `${weight} ${k}px ${FONT}`; while (k > 9 && ctx.measureText(s).width > maxW) { k--; ctx.font = `${weight} ${k}px ${FONT}`; }
+  text(s, x, y, k, c, align, weight);
+}
 function text(s, x, y, size, c, align = 'center', weight = 'bold') {
   ctx.fillStyle = c; ctx.textAlign = align; ctx.textBaseline = 'middle';
   const big = phoneSize(size);
@@ -136,6 +144,7 @@ function fmt(n) { n = Math.round(n); return n >= 10000 ? (n / 1000).toFixed(n >=
 const down = new Set(), hit = new Set();
 const pressed = code => hit.has(code);
 addEventListener('keydown', e => {
+  if (document.getElementById('videoBox')) { if (e.code === 'Escape') closeVideo(); return; } // the tutorial video is open: keys are not for the game
   startAudio();
   if (!e.repeat) { down.add(e.code); hit.add(e.code); }
   if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
@@ -239,13 +248,19 @@ const sfx = {
 
 // ---- Data -------------------------------------------------------------------------------
 const ORDER = ['T', 'L', 'F', 'D', 'X'];
-const MACH = {
-  T: { name: 'Troncatrice CNC', short: 'Tronc.', color: '#e8b52a', desc: 'Taglia le barre a misura' },
-  L: { name: 'Tornio CNC', short: 'Tornio', color: '#3d8fd6', desc: 'Tornisce pezzi cilindrici' },
-  F: { name: 'Fresa CNC', short: 'Fresa', color: '#4caf6a', desc: 'Fresa piani e scanalature' },
-  D: { name: 'Foratrice CNC', short: 'Forat.', color: '#e07a2e', desc: 'Fora e filetta' },
-  X: { name: 'Centro di lavoro 5 assi', short: '5 assi', color: '#8a5cd0', desc: 'Forme complesse su 5 assi' },
+const MACH = { // the five kinds of machine; each goes through five generations, from a belt-driven one on a wooden plinth to a robot cell (gens: [name, short name, f for a feminine name])
+  T: { name: 'Troncatrice', short: 'Tronc.', g: 'f', color: '#e8b52a', desc: 'Taglia le barre a misura', gens: [['Troncatrice a cinghia', 'Tronc. cinghia', 'f'], ['Troncatrice elettrica', 'Tronc. elettrica', 'f'], ['Troncatrice semiautomatica', 'Tronc. semiaut.', 'f'], ['Troncatrice CNC', 'Tronc. CNC', 'f'], ['Cella di taglio robotizzata', 'Cella taglio', 'f']] },
+  L: { name: 'Tornio', short: 'Tornio', g: 'm', color: '#3d8fd6', desc: 'Tornisce pezzi cilindrici', gens: [['Tornio a cinghie', 'Tornio cinghie', 'm'], ['Tornio parallelo', 'Tornio parallelo', 'm'], ['Tornio CNC', 'Tornio CNC', 'm'], ['Centro di tornitura', 'Centro tornitura', 'm'], ['Cella di tornitura robotizzata', 'Cella tornitura', 'f']] },
+  F: { name: 'Fresatrice', short: 'Fresa', g: 'f', color: '#4caf6a', desc: 'Fresa piani e scanalature', gens: [['Fresatrice a cinghie', 'Fresa cinghie', 'f'], ['Fresatrice universale', 'Fresa universale', 'f'], ['Fresatrice CNC', 'Fresa CNC', 'f'], ['Centro di lavoro verticale', 'Centro verticale', 'm'], ['Cella di fresatura robotizzata', 'Cella fresatura', 'f']] },
+  D: { name: 'Foratrice', short: 'Forat.', g: 'f', color: '#e07a2e', desc: 'Fora e filetta', gens: [['Trapano a cinghia', 'Trapano cinghia', 'm'], ['Trapano a colonna', 'Trapano colonna', 'm'], ['Foratrice CNC', 'Forat. CNC', 'f'], ['Foratrice a portale CNC', 'Forat. portale', 'f'], ['Cella di foratura robotizzata', 'Cella foratura', 'f']] },
+  X: { name: 'Centro di lavoro', short: 'Centro', g: 'm', color: '#8a5cd0', desc: 'Forme complesse su più assi', gens: [['Fresalesatrice a cinghie', 'Fresales. cinghie', 'f'], ['Fresatrice a copiare', 'Fresa a copiare', 'f'], ['Centro di lavoro a 3 assi', 'Centro 3 assi', 'm'], ['Centro di lavoro a 5 assi', 'Centro 5 assi', 'm'], ['Cella a 5 assi robotizzata', 'Cella 5 assi', 'f']] },
 };
+const mGen = (type, mk) => MACH[type].gens[Math.max(1, Math.min(5, mk || 1)) - 1];
+const mName = (type, mk) => mGen(type, mk)[0], mShort = (type, mk) => mGen(type, mk)[1], mFem = (type, mk) => mGen(type, mk)[2] === 'f';
+const sayG = (f, name, tpl) => tpl.replace(/\{(name|a|La|la|l|sul|dal|del|un)\}/g, (_, k) => k === 'name' ? name : k === 'a' ? (f ? 'a' : 'o') : k === 'La' ? (f ? 'La' : 'Il') : k === 'la' ? (f ? 'la' : 'il') : k === 'l' ? (f ? 'la' : 'lo') : k === 'sul' ? (f ? 'sulla' : 'sul') : k === 'dal' ? (f ? 'dalla' : 'dal') : k === 'del' ? (f ? 'della' : 'del') : (f ? 'una' : 'un')); // {a} ends a participle, {La} the article, {l} a pronoun: a sentence agrees with the machine it speaks of
+const mSay = (type, mk, tpl) => sayG(mFem(type, mk), mName(type, mk), tpl);
+const tSay = (type, tpl) => sayG(MACH[type].g === 'f', MACH[type].name, tpl);
+
 const mcfg = (k, t) => tune[k + t];
 const RECIPES = [
   { seq: 'T', name: 'Barra tagliata' }, { seq: 'TD', name: 'Distanziale forato' },
@@ -325,12 +340,12 @@ const GOALS = [
   { text: `Livello ${CONFIG.rackLvl.value}: piazza un Mini rack (Negozio > Rete)`, done: () => anyB(b => hasKind(b, 'rack')) },
   { text: 'Ufficio > Acquisti: metti un materiale su "Auto"', done: () => anyB(b => Object.values(autoMatsOf(b)).some(Boolean)) },
   { text: 'Collega le macchine in rete: tocca il Rack e scegli quali', done: () => allMachines().some(m => m.netPct != null) },
-  { text: 'Costruisci la Fresa CNC', done: () => built('F') },
+  { text: 'Costruisci la Fresatrice', done: () => built('F') },
   { text: 'Scopri una ricetta con 3 macchine', done: () => state.found.some(s => s.length >= 3) },
   { text: 'Capitolo 2: compra l\'officina di mattoni (Negozio > Sede)', done: () => anyB(b => b.stage >= 1) },
   { text: 'Potenzia un attrezzo', done: () => state.tools.W + state.tools.C + state.tools.Te > 3 },
   { text: 'Scopri 6 ricette', done: () => state.found.length >= 6, prog: () => [state.found.length, 6] },
-  { text: 'Costruisci la Foratrice CNC', done: () => built('D') },
+  { text: 'Costruisci la Foratrice', done: () => built('D') },
   { text: 'Produci l\'Albero motore (4 macchine)', done: () => state.found.includes('TLFD') },
   { text: 'Capitolo 3: compra lo stabilimento', done: () => anyB(b => b.stage >= 2) },
   { text: 'Capitolo 4: la fabbrica moderna', done: () => anyB(b => b.stage >= 3) },
@@ -412,8 +427,8 @@ function logiCost(k) { const n = countKind(k); return n === 0 ? 0 : Math.round(L
 function freeCells() { let n = 0; for (const [c, r] of cellList(F)) { const o = cellAt(c, r); if (!o) n++; } return n; }
 function levelXp(L) { return L <= 1 ? 0 : Math.round(tune.xpBase * Math.pow(L - 1, tune.xpExp)); }
 
-function serialize() {
-  return JSON.stringify({
+function saveObject() { // everything that is kept of a game, as plain values
+  return ({
     v: 9, worldSeed: state.worldSeed || 0, coins: state.coins, xp: state.xp, level: state.level, sold: state.sold, earned: state.earned,
     tok5: true, jobs: state.jobs || null, jobsDone: state.jobsDone || 0, hired: state.hired || 0, skipLast: state.skipLast ?? null, ledger: state.ledger || null, seenRec: state.seenRec || [], howSeen: state.howSeen || [], tools: state.tools, guideHidden: !!state.guideHidden, tokens: state.tokens || 0, perks: state.perks || {}, crew: state.crew, found: state.found, t: state.t, siteStart: state.siteStart, goal: state.goal, nextId: state.nextId,
     entered: state.entered, cur: Math.max(0, state.buildings.indexOf(F)),
@@ -425,12 +440,102 @@ function serialize() {
     })),
   });
 }
+const serialize = () => JSON.stringify(saveObject()); // the readable form (checks and tools read it); the game keeps the compact one, see wlEncode
+// ---- Save format: not JSON text but a compact binary form (values with each key written once, LZ-compressed, checksummed), kept as text so any storage takes it ----
+const WL_MAGIC = 'WLF1:';
+function wlPack(v, out, keys) { // one value as bytes: tag, then its content. 0 null, 1 false, 2 true, 3 integer (zigzag varint), 4 float64, 5 string, 6 array, 7 map
+  const varint = n => { while (n >= 128) { out.push((n % 128) | 128); n = Math.floor(n / 128); } out.push(n); };
+  if (v === null || v === undefined || typeof v === 'function') { out.push(0); return; }
+  if (v === false) { out.push(1); return; } if (v === true) { out.push(2); return; }
+  if (typeof v === 'number') {
+    if (Number.isInteger(v) && Math.abs(v) < 4503599627370496) { out.push(3); varint(v < 0 ? -v * 2 - 1 : v * 2); }
+    else { out.push(4); const b = new DataView(new ArrayBuffer(8)); b.setFloat64(0, v); for (let i = 0; i < 8; i++) out.push(b.getUint8(i)); }
+    return;
+  }
+  if (typeof v === 'string') { out.push(5); const u = unescape(encodeURIComponent(v)); varint(u.length); for (let i = 0; i < u.length; i++) out.push(u.charCodeAt(i)); return; }
+  if (Array.isArray(v)) { out.push(6); varint(v.length); for (const x of v) wlPack(x, out, keys); return; }
+  const ks = Object.keys(v).filter(k => v[k] !== undefined && typeof v[k] !== 'function'); out.push(7); varint(ks.length);
+  for (const k of ks) { const known = keys.get(k); if (known) varint(known); else { varint(0); keys.set(k, keys.size + 1); const u = unescape(encodeURIComponent(k)); varint(u.length); for (let i = 0; i < u.length; i++) out.push(u.charCodeAt(i)); } wlPack(v[k], out, keys); }
+}
+function wlUnpack(b, at, keys) { // [value, next position]; throws on a broken byte string
+  const varint = () => { let n = 0, m = 1, c; do { if (at.i >= b.length) throw new Error('short'); c = b[at.i++]; n += (c & 127) * m; m *= 128; } while (c & 128); return n; };
+  const str = () => { const n = varint(); if (at.i + n > b.length) throw new Error('short'); let u = ''; for (let k = 0; k < n; k++) u += String.fromCharCode(b[at.i++]); return decodeURIComponent(escape(u)); };
+  const t = b[at.i++];
+  if (t === 0) return null; if (t === 1) return false; if (t === 2) return true;
+  if (t === 3) { const z = varint(); return z % 2 ? -(z + 1) / 2 : z / 2; }
+  if (t === 4) { if (at.i + 8 > b.length) throw new Error('short'); const d = new DataView(new ArrayBuffer(8)); for (let k = 0; k < 8; k++) d.setUint8(k, b[at.i++]); return d.getFloat64(0); }
+  if (t === 5) return str();
+  if (t === 6) { const n = varint(), a = []; if (n > b.length) throw new Error('long'); for (let k = 0; k < n; k++) a.push(wlUnpack(b, at, keys)); return a; }
+  if (t === 7) { const n = varint(), o = {}; if (n > b.length) throw new Error('long'); for (let k = 0; k < n; k++) { const id = varint(); let key; if (id === 0) { key = str(); keys.push(key); } else { key = keys[id - 1]; if (key === undefined) throw new Error('key'); } o[key] = wlUnpack(b, at, keys); } return o; }
+  throw new Error('tag');
+}
+function wlLzw(bytes) { // LZW with 12-bit codes (256 = start the table again)
+  const out = []; let acc = 0, nb = 0; const put = c => { acc = acc * 4096 + c; nb += 12; while (nb >= 8) { nb -= 8; out.push(Math.floor(acc / Math.pow(2, nb)) & 255); acc = acc % Math.pow(2, nb); } };
+  let dict = new Map(), next = 257, w = '';
+  for (let i = 0; i < bytes.length; i++) {
+    const c = String.fromCharCode(bytes[i]), wc = w + c;
+    if (wc.length === 1 || dict.has(wc)) { w = wc; continue; }
+    put(w.length === 1 ? w.charCodeAt(0) : dict.get(w)); dict.set(wc, next++); w = c;
+    if (next >= 4095) { put(256); dict = new Map(); next = 257; }
+  }
+  if (w) put(w.length === 1 ? w.charCodeAt(0) : dict.get(w));
+  if (nb > 0) { out.push((acc * Math.pow(2, 8 - nb)) & 255); }
+  return out;
+}
+function wlUnlzw(bytes, want) { // the bytes LZW made, back again; throws on a broken stream
+  const out = []; let acc = 0, nb = 0, pos = 0, dict = [], prev = null;
+  const reset = () => { dict = []; prev = null; };
+  const emit = a => { for (let i = 0; i < a.length; i++) out.push(a[i]); };
+  while (out.length < want) {
+    while (nb < 12 && pos < bytes.length) { acc = acc * 256 + bytes[pos++]; nb += 8; }
+    if (nb < 12) break;
+    nb -= 12; const code = Math.floor(acc / Math.pow(2, nb)); acc = acc % Math.pow(2, nb);
+    if (code === 256) { reset(); continue; }
+    let entry;
+    if (code < 256) entry = [code]; else if (code - 257 < dict.length) entry = dict[code - 257]; else if (code - 257 === dict.length && prev) entry = prev.concat(prev[0]); else throw new Error('code');
+    emit(entry); if (prev) dict.push(prev.concat(entry[0])); prev = entry;
+  }
+  if (out.length !== want) throw new Error('length');
+  return out;
+}
+function wlAdler(b) { let a = 1, c = 0; for (let i = 0; i < b.length; i++) { a = (a + b[i]) % 65521; c = (c + a) % 65521; } return c * 65536 + a; }
+function wlEncode(obj) { // a game as one line of text: 'WLF1:' and the base64 of [length, checksum, 0 raw or 1 LZW, bytes]
+  const raw = []; wlPack(obj, raw, new Map()); const z = wlLzw(raw), useZ = z.length < raw.length, body = useZ ? z : raw, ad = wlAdler(raw);
+  const head = [raw.length >>> 24 & 255, raw.length >>> 16 & 255, raw.length >>> 8 & 255, raw.length & 255, ad >>> 24 & 255, ad >>> 16 & 255, ad >>> 8 & 255, ad & 255, useZ ? 1 : 0], all = head.concat(body);
+  let bin = ''; for (let i = 0; i < all.length; i += 8192) bin += String.fromCharCode.apply(null, all.slice(i, i + 8192));
+  return WL_MAGIC + btoa(bin);
+}
+function wlDecode(text) { // the game inside a packed text; null when it is not one, or is damaged (the checksum tells)
+  try {
+    if (typeof text !== 'string' || text.indexOf(WL_MAGIC) !== 0) return null;
+    const bin = atob(text.slice(WL_MAGIC.length).replace(/\s+/g, '')), all = []; for (let i = 0; i < bin.length; i++) all.push(bin.charCodeAt(i));
+    if (all.length < 10) return null;
+    const len = ((all[0] * 256 + all[1]) * 256 + all[2]) * 256 + all[3], ad = ((all[4] * 256 + all[5]) * 256 + all[6]) * 256 + all[7], body = all.slice(9);
+    const raw = all[8] === 1 ? wlUnlzw(body, len) : body; if (raw.length !== len || wlAdler(raw) !== ad) return null;
+    const at = { i: 0 }, v = wlUnpack(raw, at, []); return at.i === raw.length ? v : null;
+  } catch (_) { return null; }
+}
+function wlParse(text) { // a saved game from either form: the packed text, or the older JSON text; null when it is neither
+  if (typeof text !== 'string') return null; const t = text.trim();
+  if (t.indexOf(WL_MAGIC) === 0) return wlDecode(t);
+  try { return JSON.parse(t); } catch (_) { return null; }
+}
 const SAVE_VERSION = 9;
 const SAVE_MIGRATIONS = {}; /* SAVE_MIGRATIONS[n](d) turns a version n save into a version n + 1 one: none exist yet, the day the format changes this is where old saves are carried over */
 const SAVE_SCENES = ['play', 'pause']; // the scenes whose state is a real game: only these may be saved when the page is hidden (the title holds an empty new game)
 function storeGet(k) { try { return localStorage.getItem(k); } catch (_) { return null; } }
-function storeSet(k, v) { try { localStorage.setItem(k, v); return true; } catch (_) { return false; /* storage blocked or full: play on */ } }
-function save() { storeSet(SAVE_KEY, serialize()); }
+const nativeStore = () => { const C = window.Capacitor; return C && C.Plugins && C.Plugins.Preferences ? C.Plugins.Preferences : null; }; // inside the phone app: the phone's own settings store, which the system never clears to make room (the web view's storage it may)
+function nativeSet(k, v) { const P = nativeStore(); if (P) { try { P.set({ key: k, value: v }); } catch (_) { /* the copy in the page's storage is still there */ } } }
+function nativeDel(k) { const P = nativeStore(); if (P) { try { P.remove({ key: k }); } catch (_) { /* nothing to remove */ } } }
+function restoreFromNative() { // at start: what the page's storage lost (the system cleared it) comes back from the phone's own store; and what only the page has goes there
+  const P = nativeStore(); if (!P) return;
+  for (const k of [MAIN_KEY, MAIN_KEY + '_prev', MAIN_KEY + '_bad', TEST_KEY, VIDEO_KEY]) {
+    try { P.get({ key: k }).then(r => { const have = storeGet(k); if (r && r.value && !have) { try { localStorage.setItem(k, r.value); } catch (_) { /* full */ } } else if (!r || !r.value) { if (have) nativeSet(k, have); } }, () => { /* no answer: leave both as they are */ }); } catch (_) { /* no store */ }
+  }
+}
+function storeSet(k, v) { nativeSet(k, v); try { localStorage.setItem(k, v); return true; } catch (_) { return false; /* storage blocked or full: play on */ } }
+const packedSave = () => wlEncode(saveObject()); // the game as the compact text it is kept in
+function save() { storeSet(SAVE_KEY, packedSave()); }
 function saveOnHide() { if (SAVE_SCENES.indexOf(scene) >= 0 && state && !state.skip && state.buildings && state.buildings.length) save(); }
 function hasSave() { try { return !!localStorage.getItem(SAVE_KEY); } catch (_) { return false; } }
 const numOr = (v, def, lo, hi) => { v = Number(v); if (!isFinite(v)) return def; return Math.min(hi === undefined ? v : hi, Math.max(lo === undefined ? v : lo, v)); };
@@ -462,7 +567,7 @@ function cleanSave(d) { // a save with every field in range and of the right kin
   });
 }
 function loadFrom(raw) { // builds the game from one saved text; false (the game then starts new) when the text cannot be turned into a game
-  let d; try { d = JSON.parse(raw); } catch (_) { return false; }
+  let d = wlParse(raw); // the compact text, or the older JSON one
   if (!d || typeof d !== 'object') return false;
   d.v = Math.round(Number(d.v));
   while (d.v < SAVE_VERSION && SAVE_MIGRATIONS[d.v]) { const from = d.v; d = SAVE_MIGRATIONS[from](d); d.v = from + 1; }
@@ -493,11 +598,31 @@ function loadFrom(raw) { // builds the game from one saved text; false (the game
 function loadRaw(raw) { try { return loadFrom(raw); } catch (e) { events.push({ type: 'loadFail', msg: String(e && e.message) }); return false; } }
 function load() { // the saved game; an unreadable one is kept aside (the autosave would overwrite it) and the copy made when the game was last opened takes its place
   const raw = storeGet(SAVE_KEY); if (!raw) return false;
-  if (loadRaw(raw)) { storeSet(SAVE_KEY + '_prev', raw); return true; }
+  if (loadRaw(raw)) { storeSet(SAVE_KEY + '_prev', raw); if (raw.indexOf(WL_MAGIC) !== 0) save(); return true; } // an older game written as JSON is kept again in the compact form
   storeSet(SAVE_KEY + '_bad', raw);
   const prev = storeGet(SAVE_KEY + '_prev');
   if (prev && prev !== raw && loadRaw(prev)) { storeSet(SAVE_KEY, prev); toast('Salvataggio non leggibile: ripristinata la copia precedente', '#ffb35b'); return true; }
   return false;
+}
+const VIDEO_KEY = 'workline_video_seen', VIDEO_SRC = 'assets/tutorial.mp4';
+function closeVideo() { const w = document.getElementById('videoBox'); if (!w) return; const v = w.querySelector('video'); try { if (v) { v.pause(); v.removeAttribute('src'); v.load(); } } catch (_) { /* nothing to stop */ } if (w.parentNode) w.parentNode.removeChild(w); }
+function openVideo() { // the short tutorial video over the game: a real page element, so a phone plays it and its own controls work; shown by itself the first time a new game starts
+  if (document.getElementById('videoBox')) return;
+  storeSet(VIDEO_KEY, '1');
+  const el = (tag, css, txt) => { const e = document.createElement(tag); if (css) e.style.cssText = css; if (txt) e.textContent = txt; return e; };
+  const wrap = el('div', 'position:fixed;top:0;left:0;right:0;bottom:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(6,9,18,0.95);font-family:' + FONT + ';color:#e6e1d3;');
+  wrap.id = 'videoBox';
+  const v = document.createElement('video'); v.src = VIDEO_SRC; v.controls = true; v.autoplay = true; v.muted = true; v.playsInline = true; v.preload = 'auto'; v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', '');
+  v.style.cssText = 'max-width:96vw;max-height:76vh;border-radius:12px;border:3px solid #f2c230;background:#000;';
+  const msg = el('div', 'min-height:24px;margin-top:10px;font-size:16px;color:#bfe3ff;text-align:center;', 'Guida di Workline Factory: dura 35 secondi');
+  v.addEventListener('error', () => { msg.textContent = 'Il video non si carica: puoi giocare lo stesso e riprovare dal menu'; msg.style.color = '#ffb3a8'; });
+  v.addEventListener('ended', () => { msg.textContent = 'Fine della guida: chiudi per giocare'; msg.style.color = '#7ef0a0'; });
+  const btnCss = 'min-height:48px;padding:0 22px;margin:8px 8px 0 0;border-radius:10px;border:2px solid #8a6a10;background:#f2c230;color:#2b2b2b;font:bold 17px ' + FONT + ';';
+  const row = el('div', 'margin-top:4px;');
+  const b1 = el('button', btnCss, 'Chiudi'); b1.onclick = closeVideo; row.appendChild(b1);
+  const b2 = el('button', btnCss.replace('#f2c230', '#e6e1d3'), 'Ricomincia'); b2.onclick = () => { try { v.currentTime = 0; v.play(); } catch (_) { /* the controls do it */ } msg.textContent = 'Guida di Workline Factory: dura 35 secondi'; msg.style.color = '#bfe3ff'; }; row.appendChild(b2);
+  wrap.appendChild(v); wrap.appendChild(msg); wrap.appendChild(row); document.body.appendChild(wrap);
+  try { const pr = v.play(); if (pr && pr.catch) pr.catch(() => { msg.textContent = 'Tocca play per vedere la guida'; }); } catch (_) { /* the controls start it */ }
 }
 function openSaveBox() { // a window over the game (real page buttons, so the phone allows copy and paste): the save as text to copy, or a pasted one to load
   if (document.getElementById('saveBox')) return;
@@ -509,7 +634,7 @@ function openSaveBox() { // a window over the game (real page buttons, so the ph
   const panel = el('div', 'box-sizing:border-box;width:min(640px,94vw);max-height:92vh;overflow:auto;padding:18px;border-radius:14px;background:#4a2f1d;border:3px solid #f2c230;');
   const btnCss = 'min-height:48px;padding:0 16px;margin:6px 8px 0 0;border-radius:10px;border:2px solid #8a6a10;background:#f2c230;color:#2b2b2b;font:bold 16px ' + FONT + ';';
   const ta = el('textarea', 'box-sizing:border-box;width:100%;height:28vh;min-height:70px;max-height:150px;border-radius:8px;border:2px solid #8a6a10;background:#1b2229;color:#e6e1d3;font:13px monospace;padding:8px;');
-  ta.value = live ? serialize() : mainText; ta.setAttribute('autocomplete', 'off'); ta.setAttribute('autocapitalize', 'off'); ta.setAttribute('spellcheck', 'false');
+  ta.value = live ? packedSave() : (mainText && wlParse(mainText) ? wlEncode(wlParse(mainText)) : mainText); ta.setAttribute('autocomplete', 'off'); ta.setAttribute('autocapitalize', 'off'); ta.setAttribute('spellcheck', 'false');
   for (const ev of ['keydown', 'keyup', 'keypress']) ta.addEventListener(ev, e => { e.stopPropagation(); if (ev === 'keydown' && e.key === 'Escape') close(); }); // typing here must not reach the game's keys
   const msg = el('div', 'min-height:22px;margin-top:8px;font-size:15px;color:#bfe3ff;');
   const say = (t, ok) => { msg.textContent = t; msg.style.color = ok ? '#7ef0a0' : '#ffb3a8'; };
@@ -537,11 +662,11 @@ function openSaveBox() { // a window over the game (real page buttons, so the ph
 function importSave(text) { // from the save box: the pasted text becomes the game when it loads, otherwise nothing changes
   const live = scene === 'pause'; if (live) save();
   const cur = storeGet(SAVE_KEY);
-  if (loadRaw(text)) { if (cur) storeSet(SAVE_KEY + '_prev', cur); storeSet(SAVE_KEY, text); if (!live) startAudio(); scene = 'play'; toast('Salvataggio caricato', '#7ef0a0'); return true; }
+  if (loadRaw(text)) { if (cur) storeSet(SAVE_KEY + '_prev', cur); save(); if (!live) startAudio(); scene = 'play'; toast('Salvataggio caricato', '#7ef0a0'); return true; }
   if (cur) loadRaw(cur); else reset();
   return false;
 }
-function wipeSave() { try { localStorage.removeItem(SAVE_KEY); } catch (_) { /* nothing to wipe */ } }
+function wipeSave() { nativeDel(SAVE_KEY); try { localStorage.removeItem(SAVE_KEY); } catch (_) { /* nothing to wipe */ } }
 
 // a machine is built in two steps (assembly, configuration) and works at once; networking is a later choice that raises its output
 const buildQ = m => avg([m.pct[0], m.pct[2]].filter(v => v != null)) / 100;
@@ -1830,12 +1955,16 @@ function shelvesOf(b) { // warehouse shelves a warehouse worker can reach from t
   return out.length ? out : Object.values(b.grid).filter(o => o.kind === 'wh');
 }
 const nearestShelf = (b, o) => shelvesOf(b).sort((a, q) => Math.hypot(a.c - o.c, a.r - o.r) - Math.hypot(q.c - o.c, q.r - o.r))[0] || null;
-function findHaul(b, cw) { // bars from the warehouse to the machines, pieces from machine to machine, finished pieces back to the warehouse
+function findHaul(b, cw) { // the work of the lines that serve a client's job is carried first, then everything else
+  const jobIds = new Set((b.lines || []).filter(isJobLine).map(l => l.id));
+  return (jobIds.size && findHaulWith(b, cw, m => jobIds.has(m.line))) || findHaulWith(b, cw, null);
+}
+function findHaulWith(b, cw, only) { // bars from the warehouse to the machines, pieces from machine to machine, finished pieces back to the warehouse; `only` limits it to the machines it accepts
   const staffed = b.machines.filter(m => m.op && m.phase >= 2 && !m.broken), used = new Set(staffed.map(m => m.input));
   const pending = mid => Object.values(b.haul || {}).filter(w => w.task && w.task.from.kind === 'wh' && !w.carry && w.task.mat === mid).length; // bars already being fetched
   const st = whStock(b);
   for (const m of staffed) { // feed a machine that has nothing to work
-    if (m.cur || m.inbox || m.inRes) continue;
+    if (m.cur || m.inbox || m.inRes || (only && !only(m))) continue;
     if (m.input === '') {
       const mid = m.mat || (st.acc > pending('acc') ? 'acc' : MATS.map(x => x.id).find(k => (st[k] || 0) > pending(k)));
       if (mid && (st[mid] || 0) > pending(mid)) { const sh = nearestShelf(b, m); if (sh) return { from: sh, to: m, mat: mid }; }
@@ -1843,7 +1972,9 @@ function findHaul(b, cw) { // bars from the warehouse to the machines, pieces fr
     else { const o = b.machines.find(x => x.out && !x.outRes && x.out.ops === m.input && (m.line == null ? x.line == null || !x.lineLast : x.line === m.line)); if (o) return { from: o, to: m }; }
   }
   const freeUse = new Set(staffed.filter(m => m.line == null).map(m => m.input));
-  for (const o of b.machines) if (o.out && !o.outRes && (o.line != null ? o.lineLast : !freeUse.has(o.out.ops))) { // finished pieces back to the warehouse
+  /* a piece nobody will ever take on: no machine of the line wants it any more (the recipe was changed while it sat in the machine). Machines that merely lack an operator or are broken still count: their piece waits for them */
+  const orphan = o => !b.machines.some(m => m !== o && m.phase >= 2 && m.input === o.out.ops && (m.line == null ? o.line == null || !o.lineLast : o.line === m.line));
+  for (const o of b.machines) if (!(only && !only(o)) && (o.out && !o.outRes && (o.line != null ? o.lineLast : !freeUse.has(o.out.ops)) || (o.out && !o.outRes && orphan(o)))) { // finished pieces back to the warehouse
     const sh = nearestShelf(b, o); if (sh) return { from: o, to: sh };
   }
   return null;
@@ -1877,9 +2008,9 @@ function updateHaulers(dt) {
     if (!w.carry) { // pick it up
       if (t.from.kind === 'wh') { w.carry = whTake(F, t.mat) ? newItem(t.mat) : null; }
       else if (t.from.kind === 'src') { w.carry = t.from.stock.shift(); t.from.res = Math.max(0, (t.from.res || 0) - 1); }
-      else { w.carry = t.from.out; t.from.out = null; t.from.outRes = false; w.lift = tune.liftTime; } // from a machine: taken from the operator's raised hands and lifted overhead
+      else { w.pickFloor = t.from._floorPiece || null; t.from._floorPiece = null; w.carry = t.from.out; t.from.out = null; t.from.outRes = false; w.lift = tune.liftTime; } // from a machine: taken from the operator's raised hands, or picked up from the floor where it was put down, and lifted overhead
       if (!w.carry) { reserve(t, false); w.task = null; continue; }
-      w.wait = w.lift || tune.handTime; w.liftDur = w.wait; w.lift = 0; w.liftFace = w.spot ? w.spot.right : null; w.spot = null; routeTo(w, t.to);
+      w.wait = w.lift || tune.handTime; w.liftDur = w.wait; w.lift = 0; w.liftFace = w.spot ? w.spot.right : null; w.spot = null; if (!w.liftDur || w.liftDur <= tune.handTime) w.pickFloor = null; routeTo(w, t.to);
     } else { // put it down
       if (t.to.kind === 'wh' || t.to.kind === 'crate') sell(w.carry, t.to); else { t.to.inbox = w.carry; t.to.inRes = false; } // into the warehouse: sold, given to a job, or kept
       w.carry = null; w.task = null; w.wait = tune.handTime;
@@ -1948,7 +2079,12 @@ function sell(it, crate) {
   const v = Math.max(1, Math.round(recipeVal(it.ops, mat) * (tune.qualityBase + q)));
   const forJob = jobDeliver(it);
   const asked = jobsOf().offers.some(o => !o.locked && jobKey(o) === key && storedAll(key) < o.qty); // a waiting request wants it: keep it, accepting will deliver at once
-  if (!forJob && storeOf(F) && (F.keep[key] || asked) && storePut(F, key, v)) { // set aside in the warehouse instead of sold
+  if (forJob) { // it counts for the job in progress, which pays when it is finished: this piece is not also sold
+    crate.bump = 1; const [x, y] = iso(crate.c + 0.5, crate.r + 0.5, 72);
+    state.floats.push({ wx: x, wy: y, txt: '+1 alla commessa', col: '#ffd36a', life: 1.4, b: F.id });
+    discover(rec, mat); return;
+  }
+  if (storeOf(F) && (F.keep[key] || asked) && storePut(F, key, v)) { // set aside in the warehouse instead of sold
     crate.bump = 1; const [x, y] = iso(crate.c + 0.5, crate.r + 0.5, 72);
     state.floats.push({ wx: x, wy: y, txt: '+1 in magazzino', col: '#bfe3ff', life: 1.4, b: F.id });
     discover(rec, mat); return;
@@ -2026,18 +2162,18 @@ function perkNodes() { // the skill tree of this game: the same skills and requi
 function basePerkNodes() { // every node: its chapter (gen or a machine), where it sits in that chapter (offset from the hub), what it needs, its level and its ring
   const N = [], sp = Math.round((1 - tune.perkSpeed) * 100), pq = Math.round(tune.perkQuality * 100);
   ORDER.forEach(t => { // one chapter per machine: it opens at the level that unlocks the machine
-    const U = mcfg('unlock', t) || 1, nm = MACH[t].name, big = k => { const [a, b] = MK_FP[t][k - 1]; return `${a}×${b} celle`; };
+    const U = mcfg('unlock', t) || 1, big = k => { const [a, b] = MK_FP[t][k - 1]; return `${a}×${b} celle`; };
     const add = (id, x, y, req, lvl, zone, name, desc, icon) => N.push({ id, ch: t, t, x: Math.round(x * 0.76), y, req: req ? [req] : [], lvl, zone, name, desc, icon });
-    add('spd1' + t, -150, -95, null, U, 0, 'Più veloce', `La ${nm} lavora ogni pezzo nel ${sp}% di tempo in meno.`, 'speed');
+    add('spd1' + t, -150, -95, null, U, 0, 'Più veloce', tSay(t, `{La} {name} lavora ogni pezzo nel ${sp}% di tempo in meno.`), 'speed');
     add('spd2' + t, -275, -170, 'spd1' + t, U + 6, 0, 'Alta velocità', `Altro ${sp}% di tempo in meno per pezzo, per tutte le versioni.`, 'speed2');
-    add('q' + t, 150, -95, null, U + 2, 0, 'Precisione', `I pezzi che passano dalla ${nm} valgono di più (+${pq}% di qualità).`, 'qual');
-    add('q2' + t, 275, -170, 'q' + t, U + 10, 0, 'Precisione fine', `Altro +${Math.round(pq * 0.67)}% di qualità sui pezzi della ${nm}.`, 'qual2');
-    add('eco' + t, -160, 85, null, U + 4, 0, 'Risparmio energetico', `La ${nm} consuma il 20% di corrente in meno, in tutte le versioni.`, 'eco');
-    add('tough' + t, -285, 150, 'eco' + t, U + 8, 0, 'Componenti rinforzati', `La ${nm} si guasta il 40% in meno.`, 'tough');
-    add('mk2' + t, 140, 95, null, U + 3, 2, `${nm} Mk II`, `Sblocca nel Negozio la Mk II, gli anni del controllo numerico: ${Math.round((1 - MK_T[1]) * 100)}% più veloce, qualità +${Math.round(MK_Q[1] * 100)}%. Occupa ${big(2)}, costa ${MK_COST[1]} volte la base.`, 'mk2');
-    add('mk3' + t, 255, 165, 'mk2' + t, U + 6, 3, `${nm} Mk III`, `Sblocca la Mk III, il primo CNC con la cabina: ${Math.round((1 - MK_T[2]) * 100)}% più veloce della base, qualità +${Math.round(MK_Q[2] * 100)}%. Occupa ${big(3)}, costa ${MK_COST[2]} volte la base.`, 'mk3');
-    add('mk4' + t, 370, 95, 'mk3' + t, U + 9, 4, `${nm} Mk IV`, `Sblocca la Mk IV, moderna con magazzino utensili e touchscreen: ${Math.round((1 - MK_T[3]) * 100)}% più veloce, qualità +${Math.round(MK_Q[3] * 100)}%. Occupa ${big(4)}, costa ${MK_COST[3]} volte la base.`, 'mk4');
-    add('mk5' + t, 375, -25, 'mk4' + t, U + 12, 5, `${nm} Mk V`, `Sblocca la Mk V, una cella con robot che carica i pezzi: ${Math.round((1 - MK_T[4]) * 100)}% più veloce, qualità +${Math.round(MK_Q[4] * 100)}%. Occupa ${big(5)}, costa ${MK_COST[4]} volte la base.`, 'mk5');
+    add('q' + t, 150, -95, null, U + 2, 0, 'Precisione', tSay(t, `I pezzi che passano {dal} {name} valgono di più (+${pq}% di qualità).`), 'qual');
+    add('q2' + t, 275, -170, 'q' + t, U + 10, 0, 'Precisione fine', tSay(t, `Altro +${Math.round(pq * 0.67)}% di qualità sui pezzi {del} {name}.`), 'qual2');
+    add('eco' + t, -160, 85, null, U + 4, 0, 'Risparmio energetico', tSay(t, '{La} {name} consuma il 20% di corrente in meno, in tutte le versioni.'), 'eco');
+    add('tough' + t, -285, 150, 'eco' + t, U + 8, 0, 'Componenti rinforzati', tSay(t, '{La} {name} si guasta il 40% in meno.'), 'tough');
+    add('mk2' + t, 140, 95, null, U + 3, 2, mName(t, 2), `Sblocca nel Negozio la versione "${mName(t, 2)}", con motore elettrico e comandi a volantino: ${Math.round((1 - MK_T[1]) * 100)}% più veloce, qualità +${Math.round(MK_Q[1] * 100)}%. Occupa ${big(2)}, costa ${MK_COST[1]} volte la base.`, 'mk2');
+    add('mk3' + t, 255, 165, 'mk2' + t, U + 6, 3, mName(t, 3), `Sblocca "${mName(t, 3)}", la prima con cabina chiusa e comandi automatici: ${Math.round((1 - MK_T[2]) * 100)}% più veloce della base, qualità +${Math.round(MK_Q[2] * 100)}%. Occupa ${big(3)}, costa ${MK_COST[2]} volte la base.`, 'mk3');
+    add('mk4' + t, 370, 95, 'mk3' + t, U + 9, 4, mName(t, 4), `Sblocca "${mName(t, 4)}", moderna con magazzino utensili e touchscreen: ${Math.round((1 - MK_T[3]) * 100)}% più veloce, qualità +${Math.round(MK_Q[3] * 100)}%. Occupa ${big(4)}, costa ${MK_COST[3]} volte la base.`, 'mk4');
+    add('mk5' + t, 375, -25, 'mk4' + t, U + 12, 5, mName(t, 5), `Sblocca "${mName(t, 5)}", una cella con robot che carica i pezzi: ${Math.round((1 - MK_T[4]) * 100)}% più veloce, qualità +${Math.round(MK_Q[4] * 100)}%. Occupa ${big(5)}, costa ${MK_COST[4]} volte la base.`, 'mk5');
   });
   const G = (id, x, y, req, zone, name, desc, icon, lvl) => N.push({ id, ch: 'gen', x: Math.round(x * 0.72), y: Math.round(y * 0.95) - 20, req: req ? [req] : [], zone, lvl, name, desc, icon });
   G('buy', 150, 70, null, 0, 'Fornitore di fiducia', 'Le barre grezze costano il 40% in meno.', 'bars');
@@ -2282,7 +2418,7 @@ function toggleOp(m) {
   if (!cw) return toast('Nessuno libero qui: nella Squadra (Q) usa "Chiama personale qui"', '#ffb35b');
   cw.job = 'mach';
   cw.m = m.id; m.op = true; m.present = true; sfx.clack(); events.push({ type: 'op', m: m.type }); save();
-  toast(`${cw.name} sulla ${MACH[m.type].name}: lavora ${partShort(m.input)}`, '#7ef0a0');
+  toast(mSay(m.type, mkOf(m), `${cw.name} {sul} {name}: lavora ${partShort(m.input)}`), '#7ef0a0');
 }
 function cycleJob(cw) { state.jobPick = cw.id; state.movePick = null; sfx.click(); } // the job box opens the job picker
 function setJob(cw, job, m) { // give someone a job; an operator can be put straight on a chosen machine
@@ -2354,7 +2490,7 @@ function sellMachine(m) {
   if (m.line != null) stopLine(F, m.line);
   clearMachineCells(m); F.machines = F.machines.filter(x => x !== m); freeCrewOf(m);
   state.coins += refund; state.panel = null; state.sel = null; sfx.click();
-  toast(`${MACH[m.type].name} venduta: +${refund} monete`); save();
+  toast(mSay(m.type, mkOf(m), `{name} vendut{a}: +${refund} monete`)); save();
 }
 
 // ---- Minigames --------------------------------------------------------------------------
@@ -2373,7 +2509,7 @@ function startBuild(m, recal = false, net = false, repair = false) {
       const tc = crewIn(F, 'tech'); m.pct[0] = m.pct[0] ?? tune.techPct; m.pct[2] = tune.techPct; m.phase = 2; m.quality = buildQ(m);
       addXp(Math.round(tune.techPct * tune.xpPerPct)); sfx.ding(); events.push({ type: 'techBuild', m: m.type }); save();
       state.panel = null; state.sel = null;
-      return showBanner(`${tc[Math.floor(rng() * tc.length)].name} l'ha installata!`, `Il Tecnico ha montato e configurato la ${MACH[m.type].name}: qualità ${Math.round(m.quality * 100)}%, niente minigioco`, '#b38be0');
+      return showBanner(mSay(m.type, mkOf(m), `${tc[Math.floor(rng() * tc.length)].name} l'ha installat{a}!`), mSay(m.type, mkOf(m), `Il Tecnico ha montato e configurato {la} {name}: qualità ${Math.round(m.quality * 100)}%, niente minigioco`), '#b38be0');
     }
   }
   state.panel = null; state.sel = null;
@@ -2479,12 +2615,12 @@ function afterResult() {
   if (!state.mg || state.mg.step !== 'result') return; // a second tap of the same button, or one that arrives after the window closed, does nothing
   if (state.mg.bug) { const b = state.mg.b; state.mg = null; return showBanner('Rete ripulita!', `${b.name}: le macchine in rete rendono di nuovo di più`, '#5bc7ff'); }
   const mg = state.mg, m = mg.m;
-  if (mg.repair) { state.mg = null; return toast(`${MACH[m.type].name} riparata: torna al lavoro`, '#7ef0a0'); }
+  if (mg.repair) { state.mg = null; return toast(mSay(m.type, mkOf(m), '{name} riparat{a}: torna al lavoro'), '#7ef0a0'); }
   if (!mg.recal && mg.phase === 0 && m.phase < 2) { state.mg = { m, phase: 2, step: 'intro', recal: false }; return; }
   state.mg = null;
   if (mg.phase === 1 && mg.group && mg.group.length > 1) showBanner(`${mg.group.length} macchine in rete!`, `Rete ${mg.pct}%  ·  ogni macchina rende fino a +${Math.round(netMax() * mg.pct)}%`, '#5bc7ff');
-  else if (mg.phase === 1) showBanner(`${MACH[m.type].name} in rete!`, `Rete ${m.netPct}%  ·  resa +${Math.round(netBonus(m) * 100)}%  ·  rende x${mult(m).toFixed(2)}`, '#5bc7ff');
-  else if (!mg.recal) showBanner(`${MACH[m.type].name} accesa!`, `Qualità ${Math.round(m.quality * 100)}%  ·  rende x${mult(m).toFixed(2)}  ·  più avanti potrai collegarla in rete`, '#5be38f');
+  else if (mg.phase === 1) showBanner(`${mName(m.type, mkOf(m))} in rete!`, `Rete ${m.netPct}%  ·  resa +${Math.round(netBonus(m) * 100)}%  ·  rende x${mult(m).toFixed(2)}`, '#5bc7ff');
+  else if (!mg.recal) showBanner(mSay(m.type, mkOf(m), '{name} acces{a}!'), `Qualità ${Math.round(m.quality * 100)}%  ·  rende x${mult(m).toFixed(2)}  ·  più avanti potrai collegarla in rete`, '#5be38f');
   else toast(mg.better ? 'Configurazione migliorata!' : 'Tenuta la configurazione migliore', '#bfe3ff');
 }
 // ---- Network: choose which machines to connect, then one cable minigame for all of them ----
@@ -2514,7 +2650,7 @@ function drawNetPick(t) {
     rrect(x, y, 286, 72, 12, on ? 'rgba(91,199,255,0.22)' : HT().card, on ? '#5bc7ff' : '#59626b', on ? 3 : 1.5);
     rrect(x + 12, y + 22, 28, 28, 6, on ? '#5bc7ff' : '#1b2229', '#fff', 2); if (on) { line([x + 18, y + 36], [x + 24, y + 43], '#14283c', 4); line([x + 24, y + 43], [x + 35, y + 28], '#14283c', 4); }
     machineIcon(m.type, x + 78, y + 64, 0.75, { status: 'off', t, mk: m.mk });
-    text(MACH[m.type].short + MK_NAME[mkOf(m) - 1], x + 120, y + 26, 16, '#fff', 'left');
+    text(mShort(m.type, mkOf(m)), x + 120, y + 26, 16, '#fff', 'left');
     text(m.netPct == null ? 'non collegata' : `in rete ${m.netPct}% · rifai per migliorare`, x + 120, y + 50, 12, m.netPct == null ? '#9aa4ad' : '#5bc7ff', 'left');
     btn(x, y, 286, 72, () => { if (!on && netLinked(F).filter(o => !pick.includes(o.id)).length + pick.length + (m.netPct == null ? 1 : 0) > netCap(F)) return toast(`Porte del rack finite (${netCap(F)}): compra un rack più grande in Negozio > Rete`, '#ffb35b'); state.netPick = on ? pick.filter(id => id !== m.id) : pick.concat(m.id); sfx.click(); }, 'np' + i);
   });
@@ -2621,7 +2757,7 @@ function drawBugGame(t) {
     if (nd.k === 'rack') { rrect(nd.x - 30, nd.y - 40, 60, 80, 6, '#262c33', '#5bc7ff', 2); for (let k = 0; k < 5; k++) { ctx.fillStyle = (k + Math.floor(t * 4)) % 3 ? '#4fdc7a' : '#244a30'; ctx.fillRect(nd.x - 20 + (k % 3) * 14, nd.y - 28 + Math.floor(k / 3) * 30, 8, 5); } text('RACK', nd.x, nd.y + 52, 13, '#5bc7ff'); }
     else if (nd.k === 'pc') { rrect(nd.x - 34, nd.y - 30, 68, 46, 6, '#2b3138', '#cfd6dd', 2); rrect(nd.x - 28, nd.y - 24, 56, 34, 3, '#3d8fd6'); rrect(nd.x - 8, nd.y + 16, 16, 10, 2, '#59626b'); text('PC', nd.x, nd.y + 40, 13, '#cfd6dd'); }
     else if (nd.k === 'sw') { rrect(nd.x - 36, nd.y - 14, 72, 28, 6, '#262c33', '#f2c230', 2); for (let k = 0; k < 6; k++) { ctx.fillStyle = '#4fdc7a'; ctx.fillRect(nd.x - 28 + k * 10, nd.y - 4, 6, 6); } text('SWITCH', nd.x, nd.y + 26, 11, '#f2c230'); }
-    else { rrect(nd.x - 54, nd.y - 26, 108, 52, 10, '#1d3e5e', '#5bc7ff', 2); machineIcon(nd.m.type, nd.x - 26, nd.y + 22, 0.6, { status: 'off', t, mk: nd.m.mk }); text(MACH[nd.m.type].short, nd.x + 18, nd.y, 12, '#e6f2fa'); }
+    else { rrect(nd.x - 54, nd.y - 26, 108, 52, 10, '#1d3e5e', '#5bc7ff', 2); machineIcon(nd.m.type, nd.x - 26, nd.y + 22, 0.6, { status: 'off', t, mk: nd.m.mk }); textFit(mShort(nd.m.type, nd.m.mk), nd.x + 18, nd.y, 64, 12, '#e6f2fa'); }
   }
   const R = (SMALL() ? 44 : 32);
   for (const g of mg.bugs) { if (!g.alive) continue; const [gx, gy, a] = bugPos(mg, g); drawBug(gx, gy, a, g.ph); btn(gx - R, gy - R, R * 2, R * 2, () => squash(g), 'bug' + mg.bugs.indexOf(g)); }
@@ -2684,7 +2820,7 @@ function drawSchema(t) {
     const [st, col] = schemaStatus(m);
     node(x, y, NW, nh, 'rgba(255,255,255,0.06)', col, () => {
       machineIcon(m.type, x + 26, y + nh - 6, Math.min(0.42, nh / 150), { status: m.cur ? 'work' : m.op ? 'wait' : 'off', t, mk: m.mk });
-      text(MACH[m.type].short + MK_NAME[mkOf(m) - 1], x + 52, y + 16, 12, '#fff', 'left');
+      textFit(mShort(m.type, mkOf(m)), x + 52, y + 16, NW - 58, 12, '#fff', 'left');
       text(st, x + 52, y + 32, 10, col, 'left');
       if (nh > 46) text(m.netPct != null ? `rete ${m.netPct}%` : `qualità ${Math.round(m.quality * 100)}%`, x + 52, y + 47, 9, m.netPct != null ? '#5bc7ff' : '#9aa4ad', 'left');
       if (m.cur) { ctx.fillStyle = '#7ef0a0'; ctx.beginPath(); ctx.arc(x + NW - 10, y + 10, 4 + Math.sin(t * 8), 0, Math.PI * 2); ctx.fill(); }
@@ -3108,7 +3244,7 @@ function fitsSomewhere(tp, mk) { // is there a free spot for this footprint in t
 }
 function drawShop(t) {
   const P = panelFrame('Negozio', 1060, 580, () => { state.panel = null; });
-  ['Macchine CNC', 'Rete', 'Sede'].forEach((lab, i) => {
+  ['Macchine', 'Rete', 'Sede'].forEach((lab, i) => {
     const x = P.x + 30 + i * 200, y = P.y + 74, on = state.shopTab === i;
     rrect(x, y, 186, 40, 10, on ? '#f2c230' : HT().card, '#1b2229', 2);
     text(lab, x + 93, y + 21, 18, on ? '#2b2410' : '#cfd6dd'); btn(x, y, 186, 40, () => { state.shopTab = i; sfx.click(); }, 'tab' + i);
@@ -3122,7 +3258,7 @@ function drawShop(t) {
       ctx.fillStyle = 'rgba(255,255,255,0.06)'; ctx.fillRect(x + 10, y + 12, w - 20, 130);
       { const av0 = mkAvail(tp), mk0 = Math.min(av0, (state.shopMk || {})[tp] || av0); machineIcon(tp, x + w / 2, y + 100, 1.45, { t, busy: !locked, status: locked ? 'off' : 'work', mk: mk0 }); }
       ctx.restore();
-      wrapText(MACH[tp].name, x + w / 2, y + 164, w - 20, 17, '#fff', 20, 'center');
+      wrapText(mName(tp, Math.min(mkAvail(tp), (state.shopMk || {})[tp] || mkAvail(tp))), x + w / 2, y + 164, w - 20, 17, '#fff', 20, 'center');
       text(MACH[tp].desc, x + w / 2, y + 214, 13, '#b9c4ce');
       state.shopMk = state.shopMk || {}; const av = mkAvail(tp), mk = Math.min(av, state.shopMk[tp] || av), mcost = Math.round(cost * MK_COST[mk - 1]);
       if (mk > 1) { rrect(x + w - 58, y + 18, 44, 22, 4, '#e0b84a', '#2b2410', 1.5); text(MK_NAME[mk - 1].trim(), x + w - 36, y + 29, 12, '#2b2410'); }
@@ -3135,7 +3271,7 @@ function drawShop(t) {
       if (locked) { rrect(x + 30, y + 330, w - 60, 56, 10, '#1b2229', '#59626b', 2); text(`Livello ${lvl}`, x + w / 2, y + 358, 18, '#ffb35b'); }
       else {
         coinIcon(x + 34, y + 322, 0.9); text(fmt(mcost), x + 52, y + 322, 20, state.coins >= mcost ? '#ffe08a' : '#ff8a7a', 'left');
-        button(!fit ? 'Non c\'è spazio' : !pwOk ? 'Corrente insufficiente' : mk > 1 ? `Compra${MK_NAME[mk - 1]}` : 'Compra', x + 20, y + 342, w - 40, 54, () => buy(tp, mk), { enabled: state.coins >= mcost && pwOk && fit, name: 'buy' + tp, size: pwOk ? 18 : 14 });
+        button(!fit ? 'Non c\'è spazio' : !pwOk ? 'Corrente insufficiente' : 'Compra', x + 20, y + 342, w - 40, 54, () => buy(tp, mk), { enabled: state.coins >= mcost && pwOk && fit, name: 'buy' + tp, size: pwOk ? 18 : 14 });
       }
     });
   } else if (state.shopTab === 1) { // Rete: three racks, each connects a number of machines
@@ -3238,7 +3374,7 @@ function drawCrew(t) { // the crew, site by site: tabs for every site, a job for
     text(cw.name, x + 58, y + 28, 17, '#fff', 'left');
     button(J.short, x + 150, y + 8, 150, 40, () => cycleJob(cw), { color: cw.job === 'mach' ? '#e07a2e' : cw.job === 'mag' ? '#7ed08a' : cw.job === 'it' ? '#5bc7ff' : cw.job === 'tech' ? '#b38be0' : '#9aa4ad', size: 15, name: 'job' + cw.id });
     const right = others.length ? 400 : 506;
-    { const m = cw.job === 'mach' ? allMachines().find(x2 => x2.id === cw.m) : null; text(cw.job === 'mach' ? (m ? MACH[m.type].short + MK_NAME[mkOf(m) - 1] : 'aspetta una macchina') : cw.job === 'mag' ? 'porta barre e pezzi' : cw.job === 'it' ? 'tiene lontani i BUG' : cw.job === 'tech' ? `installa da solo (${Math.round(techChanceAt(vb) * 100)}%)` : 'scegli un lavoro', x + 308 + (right - 308) / 2, y + 28, 12, m ? '#9ce8b4' : '#cfd6dd'); }
+    { const m = cw.job === 'mach' ? allMachines().find(x2 => x2.id === cw.m) : null; text(cw.job === 'mach' ? (m ? mShort(m.type, mkOf(m)) : 'aspetta una macchina') : cw.job === 'mag' ? 'porta barre e pezzi' : cw.job === 'it' ? 'tiene lontani i BUG' : cw.job === 'tech' ? `installa da solo (${Math.round(techChanceAt(vb) * 100)}%)` : 'scegli un lavoro', x + 308 + (right - 308) / 2, y + 28, 12, m ? '#9ce8b4' : '#cfd6dd'); }
     if (others.length) button('Sposta ▸', x + 406, y + 8, 100, 40, () => { state.movePick = cw.id; sfx.click(); }, { color: '#e6e1d3', size: 13, name: 'move' + cw.id });
   });
   // the job picker: four big choices, and for an operator the machine to sit at
@@ -3267,7 +3403,7 @@ function drawCrew(t) { // the crew, site by site: tabs for every site, a job for
       const cwid = (pw - 36) / empty.length;
       empty.forEach((m, i) => {
         const x = px + 18 + i * cwid, mine = jp.m === m.id;
-        button(MACH[m.type].short + MK_NAME[mkOf(m) - 1] + (m.line != null ? ' ·L' : ''), x + 3, py + 274, cwid - 6, 40, () => { setJob(jp, 'mach', m); state.jobPick = null; toast(`${jp.name} sulla ${MACH[m.type].name}`, '#7ef0a0'); }, { color: mine ? '#f2c230' : '#e6e1d3', size: 12, name: 'pickMach' + i });
+        button(mShort(m.type, mkOf(m)) + (m.line != null ? ' ·L' : ''), x + 3, py + 274, cwid - 6, 40, () => { setJob(jp, 'mach', m); state.jobPick = null; toast(mSay(m.type, mkOf(m), `${jp.name} {sul} {name}`), '#7ef0a0'); }, { color: mine ? '#f2c230' : '#e6e1d3', size: 12, name: 'pickMach' + i });
       });
     }
     button('Fatto', px + pw - 130, py + ph - 52, 112, 38, () => { state.jobPick = null; sfx.click(); }, { size: 14, name: 'jobDone' });
@@ -3329,20 +3465,50 @@ function oldBenchFor(b, mat) { // a bar bench set to this material, or a free on
   const benches = Object.values(b.grid).filter(o => o.kind === 'src'), lineMats = new Set(linesOf(b).map(l => l.mat));
   return benches.find(o => (o.mat || 'acc') === mat) || benches.find(o => !lineMats.has(o.mat || 'acc')) || null;
 }
+const jobKeysOf = () => new Set(jobsOf().active.filter(j => j.done < j.qty).map(jobKey)); // the pieces a client is waiting for
+const isJobLine = l => jobKeysOf().has(l.key);
+function linePlanPrio(b, key) { // like linePlan, but a client's job comes first: its line may also take machines held by lines that work for no job (those lines are stopped and resume afterwards)
+  const { ops: seq } = keyParts(key), plan = linePlan(b, seq); plan.take = [];
+  if (!plan.miss.length || !jobKeysOf().has(key)) return plan;
+  const jobIds = new Set(linesOf(b).filter(isJobLine).map(l => l.id)), used = new Set(), pick = [], miss = [], take = new Set();
+  for (const ch of seq) {
+    const m = freeFor(b, ch, used)[0] || b.machines.filter(x => x.type === ch && x.phase >= 2 && x.line != null && !jobIds.has(x.line) && !used.has(x)).sort((a, q) => (q.op ? 1 : 0) - (a.op ? 1 : 0) || (q.mk || 1) - (a.mk || 1))[0];
+    if (m) { used.add(m); pick.push(m); if (m.line != null) take.add(m.line); } else miss.push(MACH[ch].name);
+  }
+  return { pick, miss, take: [...take] };
+}
+function resumePausedLines() { // a job is done or dropped: its line gives the machines back and the lines it had stopped start again
+  const J = jobsOf(), waiting = J.paused || [], keep = [], open = jobKeysOf(); J.paused = keep;
+  for (const e of waiting) {
+    const b = state.buildings.find(x => x.id === e.b); if (!b) continue;
+    if (open.has(e.key)) { keep.push(e); continue; } // its own job came in: it waits for it
+    if (linesOf(b).some(l => l.key === e.key)) continue;
+    for (const l of linesOf(b).slice()) if (l.forJob && !open.has(l.key)) stopLine(b, l.id); // the finished job's line
+    const keepF = F; F = b; try { const n = linesOf(b).length; startLine(b, e.key); if (linesOf(b).length > n) toast(`La linea ${pieceName(keyParts(e.key).ops, keyParts(e.key).mat)} riparte`, '#7ef0a0'); } finally { F = keepF; }
+  }
+}
 function startLine(b, key) {
-  const { ops: seq, mat } = keyParts(key), plan = linePlan(b, seq);
+  const { ops: seq, mat } = keyParts(key), plan = linePlanPrio(b, key);
   if (plan.miss.length) return toast(`Per questa linea mancano macchine libere: ${plan.miss.join(', ')}`, '#ffb35b');
   if (!matOpen(matOf(mat))) return toast(`${matOf(mat).name}: si sblocca al livello ${matOf(mat).lvl}`, '#ffb35b');
   const bench = benchFor(b, mat);
   if (!bench) return toast(`Serve un altro Banco barre per lavorare ${matOf(mat).name.toLowerCase()} insieme alle altre linee`, '#ffb35b');
   bench.mat = mat;
+  const forJob = jobKeysOf().has(key); let took = [];
+  if (plan.take.length) { /* the job comes first: the lines holding its machines stop now, and start again when it is done */
+    const J = jobsOf(); J.paused = J.paused || [];
+    for (const lid of plan.take) { const l = linesOf(b).find(x => x.id === lid); if (l) { took.push(pieceName(l.seq, l.mat)); if (!J.paused.some(e => e.b === b.id && e.key === l.key)) J.paused.push({ b: b.id, key: l.key }); stopLine(b, lid); } }
+    const again = linePlan(b, seq); if (again.miss.length) return toast(`Per questa linea mancano macchine libere: ${again.miss.join(', ')}`, '#ffb35b');
+    plan.pick = again.pick;
+  }
   const id = (b.lineSeq = (b.lineSeq || 0) + 1);
   plan.pick.forEach((m, i) => { m.line = id; m.input = seq.slice(0, i); m.mat = mat; m.lineLast = i === seq.length - 1; m.cur = null; });
-  linesOf(b).push({ id, key, seq, mat });
+  linesOf(b).push({ id, key, seq, mat, forJob });
   for (const cw of crewIn(b, 'mag')) cw.routes = null; // the warehouse workers take on the new trips
-  sfx.ding(); toast(`Linea avviata: ${pieceName(seq, mat)} con ${plan.pick.length} ${plan.pick.length === 1 ? 'macchina' : 'macchine'}`, '#7ef0a0'); events.push({ type: 'line', key }); save();
+  sfx.ding(); toast(took.length ? `Linea avviata per la commessa: ${pieceName(seq, mat)}. Ferma ${took.join(', ')}: riparte a commessa finita` : `Linea avviata: ${pieceName(seq, mat)} con ${plan.pick.length} ${plan.pick.length === 1 ? 'macchina' : 'macchine'}`, '#7ef0a0'); events.push({ type: 'line', key, forJob }); save();
 }
-function betterLine(b, l) { // a piece worth more that this line's machines (and the free ones) could make instead
+function betterLine(b, l) { // a piece worth more that this line's machines (and the free ones) could make instead; never for a line that works for a client's job
+  if (isJobLine(l)) return null;
   const own = b.machines.filter(m => m.line === l.id), keepLines = b.lines;
   for (const m of own) m.line = null; b.lines = linesOf(b).filter(x => x !== l);
   let best = null, bv = recipeVal(l.seq, l.mat) * 1.2;
@@ -3408,8 +3574,8 @@ function drawLines(P, t) { // the production page: what runs here, and what you 
   // right: what you could make, split in "ready" and "missing something"
   const keys = state.found.concat((state.seenRec || []).filter(k => !state.found.includes(k)));
   const info = keys.map(k => {
-    const { ops, mat } = keyParts(k), plan = linePlan(b, ops), used = new Set();
-    const modes = ops.split('').map(ch => { const free = freeFor(b, ch, used)[0]; if (free) { used.add(free); return 'ok'; } return b.machines.some(m => m.type === ch && m.phase >= 2) ? 'busy' : 'none'; });
+    const { ops, mat } = keyParts(k), plan = linePlanPrio(b, k), used = new Set();
+    const modes = (plan.take.length && !plan.miss.length ? ops.split('').map(() => 'ok') : ops.split('').map(ch => { const free = freeFor(b, ch, used)[0]; if (free) { used.add(free); return 'ok'; } return b.machines.some(m => m.type === ch && m.phase >= 2) ? 'busy' : 'none'; }));
     const ready = !plan.miss.length && matOpen(matOf(mat)) && !!benchFor(b, mat);
     return { k, ops, mat, v: recipeVal(ops, mat), modes, ready, fresh: !state.found.includes(k) };
   });
@@ -3506,7 +3672,7 @@ function drawTools(t) {
 }
 function drawMachinePanel(t) {
   const m = state.sel; if (!m) { state.panel = null; return; }
-  const P = panelFrame(MACH[m.type].name + MK_NAME[mkOf(m) - 1], 720, m.broken ? 560 : 490, () => { state.panel = state.fromSchema ? 'schema' : null; state.sel = null; state.fromSchema = false; }); // opened from the schema: closing goes back to it
+  const P = panelFrame(mName(m.type, mkOf(m)), 720, m.broken ? 560 : 490, () => { state.panel = state.fromSchema ? 'schema' : null; state.sel = null; state.fromSchema = false; }); // opened from the schema: closing goes back to it
   rrect(P.x + 24, P.y + 80, 200, 200, 14, '#3a2416');
   machineIcon(m.type, P.x + 124, P.y + 220, 1.9, { t, busy: !!m.cur, status: m.cur ? 'work' : m.op ? 'wait' : 'off', mk: m.mk });
   text(`Qualità ${Math.round(m.quality * 100)}%`, P.x + 250, P.y + 100, 24, '#7ef0a0', 'left');
@@ -3637,7 +3803,7 @@ function drawMinigame(t) {
   rrect(x, y + 6, w, h, 18, 'rgba(0,0,0,0.4)');
   rrect(x, y, w, h, 18, '#4a2f1d', '#f2c230', 3);
   rrect(x + 3, y + 3, w - 6, 54, 15, '#6b4527');
-  const title = mg.repair ? `Riparazione · ${MACH[m.type].name}` : mg.phase === 1 ? `Collegamento in rete · ${mg.group && mg.group.length > 1 ? mg.group.length + ' macchine' : MACH[m.type].name}` : mg.recal ? `Ricalibra · ${MACH[m.type].name}` : `Fase ${mg.phase === 0 ? 1 : 2}/2 · ${PHASES[mg.phase]} · ${MACH[m.type].name}`;
+  const title = mg.repair ? `Riparazione · ${mName(m.type, mkOf(m))}` : mg.phase === 1 ? `Collegamento in rete · ${mg.group && mg.group.length > 1 ? mg.group.length + ' macchine' : mName(m.type, mkOf(m))}` : mg.recal ? `Ricalibra · ${mName(m.type, mkOf(m))}` : `Fase ${mg.phase === 0 ? 1 : 2}/2 · ${PHASES[mg.phase]} · ${mName(m.type, mkOf(m))}`;
   text(title, x + w / 2, y + 31, 24, '#fff');
   for (let i = 0; i < 3; i++) { const on = i <= mg.phase; rrect(x + 24 + i * 34, y + 18, 26, 26, 6, on ? '#f2c230' : '#1b2229'); phaseIcon(i, x + 37 + i * 34, y + 31, 0.8, on ? '#2b2b2b' : '#59626b'); }
   const tl = TOOLS[mg.phase], tlv = state.tools[tl.key];
@@ -4077,7 +4243,7 @@ const NOAH_TIPS = [
 ];
 function noahUrgent() { // things that stop the factory: said at once
   if (!F) return null;
-  const br = F.machines.find(m => m.broken); if (br) return br.broken === 'old' ? `La ${MACH[br.type].name} è troppo vecchia: toccala e sostituiscila.` : `La ${MACH[br.type].name} si è guastata: toccala e riparala.`;
+  const br = F.machines.find(m => m.broken); if (br) return br.broken === 'old' ? mSay(br.type, mkOf(br), '{La} {name} è troppo vecchi{a}: tocca{l} e sostituisci{l}.') : mSay(br.type, mkOf(br), '{La} {name} si è guastat{a}: tocca{l} e ripara{l}.');
   if (F.netFault) return 'La rete è piena di BUG: tocca il Rack e schiacciali.';
   if (F.machines.some(m => m.op) && whTotal(F) === 0 && !onOrder(F)) return 'Il magazzino è vuoto! Ufficio > Acquisti: ordina barre o metti "Auto".';
   return null;
@@ -4085,12 +4251,12 @@ function noahUrgent() { // things that stop the factory: said at once
 function noahAdvice(t) { // what the boss says once the first steps are done: the most useful thing for you right now
   if (!F) return null;
   const br = F.machines.find(m => m.broken);
-  if (br) return br.broken === 'old' ? `La ${MACH[br.type].name} è troppo vecchia: toccala e sostituiscila, sennò resta ferma.` : `La ${MACH[br.type].name} si è guastata! Toccala e riparala col minigioco.`;
+  if (br) return br.broken === 'old' ? mSay(br.type, mkOf(br), '{La} {name} è troppo vecchi{a}: tocca{l} e sostituisci{l}, sennò resta ferm{a}.') : mSay(br.type, mkOf(br), '{La} {name} si è guastat{a}! Tocca{l} e ripara{l} col minigioco.');
   const wh = whOf(F), cap = whCap(F);
   if (F.machines.some(m => m.op) && whTotal(F) < cap * tune.autoBelow && !onOrder(F) && !Object.values(autoMatsOf(F)).some(Boolean)) return 'Il magazzino è quasi vuoto: apri l\'Ufficio (U) e ordina barre, oppure accendi il riordino automatico.';
   const need = jobNeeds(F)[0]; if (need) return `Qui in ${F.name}: ${need}. Sistemalo nella Squadra (Q).`;
   const idle = F.machines.find(m => m.phase >= 2 && !m.op && !m.broken);
-  if (idle && crewIn(F, 'none').length) return `La ${MACH[idle.type].name} è ferma e qui c'è gente libera: nella Squadra (Q) accendi "Automatica".`;
+  if (idle && crewIn(F, 'none').length) return mSay(idle.type, mkOf(idle), '{La} {name} è ferm{a} e qui c\'è gente libera: nella Squadra (Q) accendi "Automatica".');
   { const J = jobsOf(), n = J.offers.filter(o => !o.locked).length; if (n && !J.active.length && state.level >= 2) return `Ci sono ${n} ${n === 1 ? 'richiesta' : 'richieste'} di clienti in Ufficio (U) > Commesse: accettane una, pagano molto più della vendita normale e danno tanti XP.`; }
   if (F.machines.filter(m => m.phase >= 2).length >= 2 && !linesOf(F).length && state.level >= 3) return 'Decidi tu cosa produrre qui: apri il Ricettario (R) > Produzione e avvia una linea per ogni pezzo. Le macchine e i percorsi dei magazzinieri si sistemano da soli.';
   { const l = linesOf(F).find(x => betterLine(F, x)); if (l) { const k = betterLine(F, l), kp = keyParts(k); return `La linea ${pieceName(l.seq, l.mat)} può fare ${pieceName(kp.ops, kp.mat)}, che vale x${(recipeVal(kp.ops, kp.mat) / recipeVal(l.seq, l.mat)).toFixed(1)}: Ricette > Produzione > Migliora.`; } }
@@ -5235,7 +5401,7 @@ function drawWorld(t) {
           const st = m.cur && cheer == null ? (hdImg('workb_op0.png') ? { strip: 'workb', stripK: Math.floor(t * tune.workFps) % 8, look: { back: true, right: mc[0] > p[0] } } : { strip: 'work', stripK: Math.floor(t * tune.workFps) % 8 }) : cheer != null ? { strip: 'cheer', stripK: tw - cheer < 0.8 ? Math.floor((tw - cheer) * 10) : 5 + Math.floor(tw * 4) % 3, look: { back: false, right: hs ? !hs.right : true } } : {}; // working: turned to the machine, back to us; done: turned round, toward whoever comes for the piece
           if (!drawPerson('mach', m.id, p[0], p[1], { work: !!m.cur && !hdImg('work_op0.png'), t, ...st })) sprite(m.cur && Math.sin(t * 9) > 0 ? 'work' : 'walk0', p[0], p[1], 2, true, OP_PAL);
           else if (cheer != null && tw - cheer > 0.3 && hdImg('cheer_op0.png')) drawPiece(m.out.ops, ...cellOfScreen(p[0], p[1] + PERSON_TOP - 4), m.out.mat);
-          if (onFloor && hdImg('cheer_op0.png')) { const O = opSpot(m), hs2 = handSpot(m), dc = hs2 ? (hs2.c - O[0]) * 0.45 : 0.3, dr = hs2 ? (hs2.r - O[1]) * 0.45 + 0.3 : 0.3; drawPiece(m.out.ops, O[0] + dc, O[1] + dr, m.out.mat); } } // put down on the floor in front, toward where the storekeeper will stand
+          if (onFloor && hdImg('cheer_op0.png')) { const O = opSpot(m), hs2 = handSpot(m), dc = hs2 ? (hs2.c - O[0]) * 0.45 : 0.3, dr = hs2 ? (hs2.r - O[1]) * 0.45 + 0.3 : 0.3; m._floorPiece = [O[0] + dc, O[1] + dr]; drawPiece(m.out.ops, O[0] + dc, O[1] + dr, m.out.mat); } else m._floorPiece = null; } else m._floorPiece = null; // put down on the floor in front, toward where the storekeeper will stand
         if (m.out && !(m.op && atWork && m.present !== false && hdImg('cheer_op0.png'))) drawPiece(m.out.ops, m.c + 0.15, m.r + fh - 0.1, m.out.mat); // on the tray, unless the operator is holding it up
         if (m.inbox) drawPiece(m.inbox.ops, m.c + fw - 0.1, m.r + 0.15, m.inbox.mat);
         if (m.pop > 0) { ctx.globalAlpha = Math.min(1, m.pop * 2); drawPiece(m.popOps || '', m.c + fw / 2 - (1 - m.pop) * 0.6, m.r + fh / 2 - (1 - m.pop) * 0.6, m.popMat); ctx.globalAlpha = 1; }
@@ -5269,10 +5435,18 @@ function drawWorld(t) {
   } });
   for (const [wid, w] of Object.entries(F.haul || {})) if (atWork && !w.hidden) objs.push({ d: w.c + w.r + 0.01, f: () => {
     const p = iso(w.c, w.r, 0), step = w.path.length ? Math.floor(w.walkT * 6) % 2 : 0;
-    const lifting = w.carry && w.wait > 0 && w.liftDur > tune.handTime, up = w.carry && hdImg('lift_mag0.png'), lk = lifting ? Math.min(7, Math.floor((1 - w.wait / w.liftDur) * 8)) : 7; // taking it: the arms go up; then it rides overhead
+    const lifting = w.carry && w.wait > 0 && w.liftDur > tune.handTime, up = w.carry && hdImg('lift_mag0.png'), u = lifting ? Math.max(0, Math.min(1, 1 - w.wait / w.liftDur)) : 1, fromFloor = lifting && !!w.pickFloor;
+    /* from the floor: first the storekeeper bends and takes the piece (arms down), then stands up with it and only then raises the arms; from the operator's hands: the arms go up as before */
+    const lk = !lifting ? 7 : fromFloor ? (u < 0.5 ? 0 : u < 0.75 ? 3 : 7) : Math.min(7, Math.floor(u * 8)), dip = fromFloor && u < 0.5 ? 0.16 * Math.sin(u / 0.5 * Math.PI) : 0; // taking it: the arms go up; then it rides overhead
+    ctx.save(); if (dip) { const fx = iso(w.pickFloor[0], w.pickFloor[1], 0)[0] - p[0]; ctx.translate(p[0], p[1]); ctx.transform(1, 0, -Math.max(-0.3, Math.min(0.3, fx / 120)) * (dip / 0.16), 1 - dip, 0, 0); ctx.translate(-p[0], -p[1]); } // bending: the figure is squashed down from the feet and leans toward the piece
     const hd = drawPerson('mag', wid, p[0], p[1], { flip: w.dir > 0, moving: !!w.path.length, walkT: w.walkT, carry: !!up, ...(up ? { strip: 'lift', stripK: lk } : {}), ...(lifting && w.liftFace != null ? { look: { back: false, right: w.liftFace } } : {}) }); // taking it: facing the operator // standing with it (taking it, or held up on the way): the lift's frames; walking: the overhead walk
+    ctx.restore();
     if (!hd) { ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(p[0] - 9, p[1] - 2, 18, 4); sprite(step ? 'walk1' : 'walk0', p[0], p[1] - step, 2, w.dir < 0, MAG_PAL); }
-    if (w.carry && hd && up) { if (!lifting || lk >= 3) drawPiece(w.carry.ops, ...cellOfScreen(p[0], p[1] + PERSON_TOP - 4), w.carry.mat); } // held up above the head
+    if (w.carry && hd && up && fromFloor) { // the piece goes from the floor, to the hands, to above the head
+      const fl = iso(w.pickFloor[0], w.pickFloor[1], 0), chest = p[1] + PERSON_TOP * 0.42, top = p[1] + PERSON_TOP - 4, e = k => k * k * (3 - 2 * k);
+      const px = u < 0.25 ? fl[0] : u < 0.5 ? fl[0] + (p[0] - fl[0]) * e((u - 0.25) / 0.25) : p[0], py = u < 0.25 ? fl[1] : u < 0.5 ? fl[1] + (chest - fl[1]) * e((u - 0.25) / 0.25) : chest + (top - chest) * e((u - 0.5) / 0.5);
+      drawPiece(w.carry.ops, ...cellOfScreen(px, py), w.carry.mat);
+    } else if (w.carry && hd && up) { if (!lifting || lk >= 3) drawPiece(w.carry.ops, ...cellOfScreen(p[0], p[1] + PERSON_TOP - 4), w.carry.mat); } // held up above the head
     else if (w.carry) { ctx.save(); ctx.translate(0, hd ? -26 : -30); drawPiece(w.carry.ops, w.c, w.r, w.carry.mat); ctx.restore(); }
   } });
   if (state.placing) {
@@ -5679,10 +5853,12 @@ function acceptJob(o) {
   J.offers = J.offers.filter(x => x !== o); J.active.push(o); sfx.ding();
   const got = storeTake(jobKey(o), o.qty - o.done); o.done += got;
   toast(got ? `Commessa accettata: ${got} pezzi consegnati subito dal magazzino` : `Commessa accettata: ${o.qty} × ${o.name} per ${o.client}`, '#7ef0a0'); events.push({ type: 'jobAccept', id: o.id });
-  if (o.done >= o.qty) finishJob(o); save();
+  if (o.done >= o.qty) finishJob(o);
+  else if (F && matOpen(matOf(o.mat)) && !linesOf(F).some(l => l.key === jobKey(o))) { const k = jobKey(o), pl = linePlanPrio(F, k); if (!pl.miss.length && benchFor(F, o.mat)) startLine(F, k); } // the job's line starts at once, ahead of the other lines if it needs their machines
+  save();
 }
 function rejectJob(o) { const J = jobsOf(); J.offers = J.offers.filter(x => x !== o); sfx.click(); save(); }
-function dropJob(o) { const J = jobsOf(); J.active = J.active.filter(x => x !== o); sfx.click(); toast(`Commessa per ${o.client} annullata`, '#ffb35b'); save(); }
+function dropJob(o) { const J = jobsOf(); J.active = J.active.filter(x => x !== o); sfx.click(); toast(`Commessa per ${o.client} annullata`, '#ffb35b'); resumePausedLines(); save(); }
 function jobDeliver(it) { // a piece sold also counts for the first job in progress that wants it
   const J = jobsOf(), key = (it.mat || 'acc') === 'acc' ? it.ops : it.mat + ':' + it.ops, j = J.active.find(x => jobKey(x) === key && x.done < x.qty);
   if (!j) return false;
@@ -5694,7 +5870,7 @@ function finishJob(j) { const J = jobsOf();
   {
     J.active = J.active.filter(x => x !== j); state.coins += j.coins; state.earned += j.coins; book(null, 'jobs', j.coins); state.jobsDone = (state.jobsDone || 0) + 1;
     showBanner(`Commessa completata: ${j.client}!`, `+${fmt(j.coins)} monete · +${fmt(j.xp)} XP`, '#7ef0a0'); sfx.level();
-    events.push({ type: 'jobDone', id: j.id }); addXp(j.xp); save();
+    events.push({ type: 'jobDone', id: j.id }); addXp(j.xp); resumePausedLines(); save();
   }
 }
 function drawJobs(P, t) { // the jobs page of the office
@@ -5713,8 +5889,8 @@ function drawJobs(P, t) { // the jobs page of the office
     const bw = 220, bx = x0 + w - 430; rrect(bx, y + 18, bw, 14, 6, '#1b2229'); rrect(bx, y + 18, Math.max(6, bw * j.done / j.qty), 14, 6, '#7ef0a0'); text(`${j.done}/${j.qty}`, bx + bw / 2, y + 25, 11, j.done / j.qty > 0.5 ? '#14181c' : '#fff');
     coinIcon(x0 + w - 186, y + 25, 0.6); text(fmt(j.coins), x0 + w - 174, y + 25, 14, '#ffe08a', 'left'); text(`+${fmt(j.xp)} XP`, x0 + w - 104, y + 25, 13, '#5bc7ff', 'left');
     button('✕', x0 + w - 38, y + 11, 28, 28, () => dropJob(j), { color: '#ff8a7a', size: 13, name: 'drop' + j.id });
-    { const k = jobKey(j), running = linesOf(F).some(l => l.key === k), plan = linePlan(F, j.seq), ok = !plan.miss.length && matOpen(matOf(j.mat));
-      button(running ? 'Linea attiva qui' : ok ? 'Avvia linea qui' : 'Mancano macchine', x0 + w - 580, y + 10, 140, 30, () => { if (running) return; if (!ok) return toast(`In ${F.name} mancano macchine libere: ${plan.miss.join(', ') || matOf(j.mat).name}`, '#ffb35b'); startLine(F, k); }, { size: 12, color: running ? '#7ef0a0' : ok ? '#5bc7ff' : '#9aa4ad', name: 'jobLine' + j.id }); }
+    { const k = jobKey(j), running = linesOf(F).some(l => l.key === k), plan = linePlanPrio(F, k), ok = !plan.miss.length && matOpen(matOf(j.mat));
+      button(running ? 'Linea attiva qui' : ok ? (plan.take.length ? 'Avvia · precedenza' : 'Avvia linea qui') : 'Mancano macchine', x0 + w - 580, y + 10, 140, 30, () => { if (running) return; if (!ok) return toast(`In ${F.name} mancano macchine libere: ${plan.miss.join(', ') || matOf(j.mat).name}`, '#ffb35b'); startLine(F, k); }, { size: 12, color: running ? '#7ef0a0' : ok ? '#5bc7ff' : '#9aa4ad', name: 'jobLine' + j.id }); }
   });
   const oy = P.y + 146 + MAX_JOBS * 58 + 14, nextIn = Math.ceil((1 - (state.t / tune.dayLength) % 1) * 8 * (1 / WORK) * WORK);
   text('Richieste dei clienti', x0, oy, 17, '#ffe08a', 'left'); text('nuove richieste ogni mattina alle 08:00 · quelle non prese vanno ad altri', x0 + 210, oy, 12, '#cfd6dd', 'left');
@@ -5914,7 +6090,7 @@ function onWorkHour() {
   for (const b of state.buildings) for (const m of b.machines) {
     if (m.phase < 2 || m.broken) continue;
     const p = breakE() * skip * (PK('tough' + m.type) ? 0.6 : 1) * (1 + fast * (tune.breakFastMult - 1)) * (1 + (m.age || 0) / tune.ageRef);
-    if (rng() < p) { m.broken = 'repair'; incident(m, 'si è guastata: va riparata'); }
+    if (rng() < p) { m.broken = 'repair'; incident(m, 'si è guastat{a}: va riparat{a}'); }
   }
   for (const b of state.buildings) { // the network of a site fills with bugs now and then; an IT person keeps it cleaner
     if (b.netFault || !rackOf(b) || !b.machines.some(m => m.netPct != null)) continue;
@@ -5987,7 +6163,7 @@ function endSkip(stopped) {
     const m = S.stop.m, b = m ? state.buildings.find(x => x.machines.includes(m)) : S.stop.b; if (!b) return;
     goToSite(b); state.toasts = [];
     if (m) { const [fw, fh] = fpOf(m), q = iso(m.c + fw / 2, m.r + fh / 2, 0); cam.x = q[0]; cam.y = q[1]; setZoom(Math.max(cam.zoom, 1.8)); state.sel = m; state.mpMore = false; state.fromSchema = false; state.panel = 'machine';
-      showBanner('Simulazione fermata: guasto!', `${MACH[m.type].name} in ${b.name} ${m.broken === 'old' ? 'è troppo vecchia: sostituiscila' : 'va riparata'} · ${dateText()} ${clockText()}`, '#ff8a7a'); }
+      showBanner('Simulazione fermata: guasto!', mSay(m.type, mkOf(m), `{name} in ${b.name} ${m.broken === 'old' ? 'è troppo vecchi{a}: sostituisci{l}' : 'va riparat{a}'} · ${dateText()} ${clockText()}`), '#ff8a7a'); }
     else { startBugs(b); showBanner('Simulazione fermata: guasto di rete!', `La rete di ${b.name} è piena di BUG · ${dateText()} ${clockText()}`, '#ff8a7a'); }
     sfx.wrong();
   }
@@ -6012,21 +6188,21 @@ function onNewDay() { refreshOffers(true); if (dayNum() > 0 && dayNum() % 30 ===
     if (m.phase < 2) continue;
     m.age = (m.age || 0) + 1;
     if (m.broken) continue;
-    if (m.age >= maxAgeE()) { m.broken = 'old'; incident(m, 'è troppo vecchia: va sostituita'); }
+    if (m.age >= maxAgeE()) { m.broken = 'old'; incident(m, 'è troppo vecchi{a}: va sostituit{a}'); }
   }
   for (const b of state.buildings) { const keep = F; F = b; autoOrder(b); F = keep; }
   if (siteProgress() >= 1 && !state.siteToldDone && TIER() < 4) { state.siteToldDone = true; toast(`La sede del capitolo ${TIER() + 2} è pronta: ${TIERS[TIER() + 1].name}`, '#5bc7ff'); }
 }
 function incident(m, what) {
   m.cur = null; if (state.skip) { state.skip.breaks++; if (!state.skip.stop) state.skip.stop = { m }; } else sfx.wrong(); // simulating the calendar: stop at the first breakdown
-  showBanner('Imprevisto!', `${MACH[m.type].name} ${what}`, '#ff8a7a');
+  showBanner('Imprevisto!', mSay(m.type, mkOf(m), `{name} ${what}`), '#ff8a7a');
   events.push({ type: 'incident', m: m.type, kind: m.broken }); save();
 }
 function replaceMachine(m) {
   const cost = Math.round(mcfg('cost', m.type) * tune.replaceCost);
   if (state.coins < cost) return toast('Monete insufficienti', '#ffb35b');
   state.coins -= cost; m.age = 0; m.broken = null; sfx.ding(); state.panel = null;
-  toast(`${MACH[m.type].name} sostituita con una nuova: -${fmt(cost)} monete`, '#7ef0a0'); save();
+  toast(mSay(m.type, mkOf(m), `{name} sostituit{a} con {un} nuov{a}: -${fmt(cost)} monete`), '#7ef0a0'); save();
 }
 function drawClock(t) { // the time and date, a sun or moon, the stop button and the three speeds
   const x = 262, y = 12, nk = nightK(), stop = !!state.timeStop, off = !onShift();
@@ -6093,7 +6269,7 @@ function drawTopLayer(t, part = 'all') {
     rrect(W / 2 + 20 - tw / 2, y, tw, 36, 10, 'rgba(58,36,22,0.92)', tt.col, 1.5); text(tt.msg, W / 2 + 20, y + 19, 17, tt.col); ctx.globalAlpha = 1;
   });
   if (state.placing) {
-    const P = state.placing, name = P.kind === 'mach' ? MACH[P.m ? P.m.type : P.type].name : LOGI[P.kind].name;
+    const P = state.placing, name = P.kind === 'mach' ? (P.m ? mName(P.m.type, mkOf(P.m)) : mName(P.type, P.mk || 1)) : LOGI[P.kind].name;
     hint(`${P.m ? 'Sposta' : 'Piazza'}: ${name}  ·  tocca una cella libera del capannone`);
     button('Annulla', W / 2 - 170, 168, 160, 46, () => { state.placing = null; }, { color: '#9aa4ad', size: 18, name: 'cancel' });
     button('Ruota 90° (R)', W / 2 + 10, 168, 170, 46, rotatePlacing, { color: '#ffd36a', size: 17, name: 'rotate' });
@@ -6186,6 +6362,7 @@ const scenes = {
       button(sv ? 'Continua' : 'Gioca', W / 2 - 150, 300, 300, 74, () => startGame(true), { size: 30, color: '#7ef0a0', name: 'play' });
       if (sv) button(confirmNew ? 'Sicuro? Tocca ancora' : 'Nuova partita (N)', W / 2 - 130, 388, 260, 50, () => startGame(false), { size: 18, color: '#ffffff', name: 'new' });
       button('Salvataggio', 20, H - 70, 200, 50, openSaveBox, { size: 15, color: '#e6e1d3', name: 'saveBox' });
+      button('Guida video', 230, H - 70, 200, 50, openVideo, { size: 15, color: '#ffe08a', name: 'videoGuide' });
       button('Partita di prova: tutto sbloccato', W - 330, H - 70, 310, 50, startSandbox, { size: 15, color: '#5bc7ff', name: 'sandbox' }); // its own save: the real game is not touched
       text(sv ? 'Invio: continua' : 'Invio o tocca per iniziare', W / 2, 708, 15, '#e8dcc0');
     },
@@ -6269,7 +6446,8 @@ const scenes = {
       button('Menu principale', W / 2 - 150, 424, 300, 54, () => { save(); state.panel = null; state.mg = null; SAVE_KEY = MAIN_KEY; scene = 'title'; confirmNew = 0; } /* the title then offers your real game, or the trial */, { size: 18, color: '#e6e1d3', name: 'mainMenu' });
       button(confirmNew ? 'Sicuro? Tocca ancora' : 'Ricomincia da zero (N)', W / 2 - 150, 494, 300, 54, newGameFromPause, { size: 18, color: '#ff8a7a', name: 'restart' });
       button('Salvataggio: copia o carica', W / 2 - 150, 560, 300, 44, openSaveBox, { size: 16, color: '#bfe3ff', name: 'saveBox' });
-      text(muted ? 'Audio: spento (M)' : 'Audio: acceso (M)', W / 2, 640, 16, '#cfd6dd');
+      button('Guida video', W / 2 - 150, 612, 300, 44, openVideo, { size: 16, color: '#ffe08a', name: 'videoGuide' });
+      text(muted ? 'Audio: spento (M)' : 'Audio: acceso (M)', W / 2, 690, 16, '#cfd6dd');
     },
   },
 };
@@ -6295,7 +6473,7 @@ function startGame(cont) {
   SAVE_KEY = MAIN_KEY;
   if (cont && hasSave()) { if (!load()) { reset(); state.introT = 0; scene = 'intro'; startAudio(); return; } scene = 'play'; startAudio(); return; }
   if (!cont && hasSave()) { if (!confirmNew) { confirmNew = 1; return; } confirmNew = 0; wipeSave(); }
-  reset(); state.introT = 0; scene = 'intro'; startAudio();
+  reset(); state.introT = 0; scene = 'intro'; startAudio(); if (!storeGet(VIDEO_KEY)) openVideo();
 }
 function hitButtons(x, y) { // the top button under the finger; on a phone a small button also takes a tap that lands just beside it
   const near = [], inside = b => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h; let cover = null;
@@ -6366,6 +6544,7 @@ window.game = {
 addEventListener('pagehide', saveOnHide);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveOnHide(); }); // a phone can end the app while it is in the background: save when it leaves the screen
 
+restoreFromNative();
 reset();
 scene = params.get('scene') || 'title';
 last = clock.now();

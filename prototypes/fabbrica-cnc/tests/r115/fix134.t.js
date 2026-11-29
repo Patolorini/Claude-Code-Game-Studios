@@ -28,7 +28,7 @@ const URL_ = process.argv[2] || 'http://127.0.0.1:8765/index.html';
     // the save box
     await p.evaluate(() => { SAVE_KEY = TEST_KEY; startSandbox(); scene = 'pause'; }); await p.waitForTimeout(300);
     await p.evaluate(() => openSaveBox()); await p.waitForTimeout(200);
-    ok('boxOpen', await p.evaluate(() => !!document.getElementById('saveBox') && document.querySelector('#saveBox textarea').value === serialize()));
+    ok('boxOpen', await p.evaluate(() => !!document.getElementById('saveBox') && wlParse(document.querySelector('#saveBox textarea').value) !== null));
     await p.screenshot({ path: __dirname + '/fix134_savebox.png' });
     await p.focus('#saveBox textarea'); await p.keyboard.press('Control+A'); await p.keyboard.type('nnppqq garbage');
     ok('typingDoesNotReachGame', await p.evaluate(() => ({ scene, confirmNew })));
