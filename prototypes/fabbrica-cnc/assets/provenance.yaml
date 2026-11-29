@@ -1236,13 +1236,391 @@
   ships: true
 - path: assets/px/menu_town.jpg
   origin: code
-  tool: "rendered by the game itself at double resolution once every picture had loaded (drawTown of a sandbox world, town camera on a site, no HUD) with Playwright; saved as JPEG with Pillow"
+  tool: "rendered by the game itself at double resolution once every picture had loaded (drawTown of a sandbox world, town camera on a site, no HUD) with Playwright; saved as JPEG with Pillow; iteration 120: scaled to 1920x1080 and saved at JPEG quality 72 with Pillow so the menu shows at once (about 330 KB instead of 800-930 KB)"
   source: {vendor: "this project", product: "town view for the main menu", url: "prototypes/fabbrica-cnc/index.html"}
   date: 2026-11-23
   ships: true
 - path: assets/px/menu_factory.jpg
   origin: code
-  tool: "rendered by the game itself at double resolution once every picture had loaded (drawWorld of a sandbox site with machines and crew, no HUD) with Playwright; saved as JPEG with Pillow"
+  tool: "rendered by the game itself at double resolution once every picture had loaded (drawWorld of a sandbox site with machines and crew, no HUD) with Playwright; saved as JPEG with Pillow; iteration 120: scaled to 1920x1080 and saved at JPEG quality 72 with Pillow so the menu shows at once (about 330 KB instead of 800-930 KB)"
   source: {vendor: "this project", product: "factory interior view for the main menu", url: "prototypes/fabbrica-cnc/index.html"}
   date: 2026-11-23
+  ships: true
+- path: assets/px/back_car0.png
+  origin: ai
+  tool: "SpriteCook generate_game_art, edit of the uploaded padded car0 (asset 38172132) turned to show its rear; cropped and scaled to the front sprite's width with Pillow (asset 3c7f1ab1-f806-43d7-9c1c-9d3cb8e37a5a)"
+  model: "gpt-image-2.5-flare"
+  source: {vendor: "SpriteCook", product: "red hatchback seen from the rear", url: "https://spritecook.ai"}
+  date: 2026-11-23
+  ships: true
+- path: assets/px/back_car1.png
+  origin: ai
+  tool: "SpriteCook generate_game_art, edit of the uploaded padded car1 (asset bdf5545a) turned to show its rear; cropped and scaled with Pillow (asset 6d336833-561d-4d3c-9af8-449d9518cfad)"
+  model: "gpt-image-2.5-flare"
+  source: {vendor: "SpriteCook", product: "blue saloon seen from the rear", url: "https://spritecook.ai"}
+  date: 2026-11-23
+  ships: true
+- path: assets/px/back_car2.png
+  origin: ai
+  tool: "SpriteCook generate_game_art, edit of the uploaded padded car2 (asset 2b7c6324) turned to show its rear; cropped and scaled with Pillow (asset a740d953-e8f2-4447-92ce-3999b558c2fa)"
+  model: "gpt-image-2.5-flare"
+  source: {vendor: "SpriteCook", product: "yellow city car seen from the rear", url: "https://spritecook.ai"}
+  date: 2026-11-23
+  ships: true
+- path: assets/px/back_van.png
+  origin: ai
+  tool: "SpriteCook generate_game_art, edit of the uploaded padded van (asset c9099635) turned to show its rear doors; cropped and scaled with Pillow (asset cf837a38-8da6-4475-a5e9-b84e3929755c)"
+  model: "gpt-image-2.5-flare"
+  source: {vendor: "SpriteCook", product: "white van seen from the rear", url: "https://spritecook.ai"}
+  date: 2026-11-23
+  ships: true
+- path: assets/px/back_loco.png
+  origin: ai
+  tool: "SpriteCook generate_game_art, edit of the uploaded padded loco (asset 64eb80bc) turned so the cab points away; cropped and scaled with Pillow (asset 1d671bdd-f248-4c5d-a267-8f16db6d8df0)"
+  model: "gpt-image-2.5-flare"
+  source: {vendor: "SpriteCook", product: "diesel locomotive, cab end away", url: "https://spritecook.ai"}
+  date: 2026-11-23
+  ships: true
+- path: assets/px/works.png
+  origin: ai
+  tool: "SpriteCook generate_game_art with the game's own brick works, town hall, shed and houses uploaded as style references (assets 58502344, 06ac5790, e59c860b, 448eba61); cropped and scaled with Pillow (asset 2da16f20-0f7a-47ee-9b87-25d50244719d)"
+  model: "gpt-image-2.5-flare"
+  source: {vendor: "SpriteCook", product: "historic Italian works hall, plastered, arched windows", url: "https://spritecook.ai"}
+  date: 2026-11-23
+  ships: true
+- path: assets/px/works2.png
+  origin: ai
+  tool: "SpriteCook generate_game_art with the game's own brick works, town hall, shed and houses uploaded as style references (assets 58502344, 06ac5790, e59c860b, 448eba61); cropped and scaled with Pillow (asset 29fdd7ec-2f1b-4700-a9ab-c9c36f34a9b1)"
+  model: "gpt-image-2.5-flare"
+  source: {vendor: "SpriteCook", product: "historic Italian works hall, second variant", url: "https://spritecook.ai"}
+  date: 2026-11-23
+  ships: true
+- path: assets/px/sawtooth.png
+  origin: ai
+  tool: "SpriteCook generate_game_art with the game's own brick works, town hall, shed and houses uploaded as style references (assets 58502344, 06ac5790, e59c860b, 448eba61); cropped and scaled with Pillow (asset b26160b8-9508-40fc-ba05-2edd94eb0ced)"
+  model: "gpt-image-2.5-flare"
+  source: {vendor: "SpriteCook", product: "brick factory shed with a sawtooth roof", url: "https://spritecook.ai"}
+  date: 2026-11-23
+  ships: true
+- path: assets/px/sawtooth2.png
+  origin: ai
+  tool: "SpriteCook generate_game_art with the game's own brick works, town hall, shed and houses uploaded as style references (assets 58502344, 06ac5790, e59c860b, 448eba61); cropped and scaled with Pillow (asset 1240577d-9935-407d-9372-95e1ad072b5d)"
+  model: "gpt-image-2.5-flare"
+  source: {vendor: "SpriteCook", product: "sawtooth shed, second variant", url: "https://spritecook.ai"}
+  date: 2026-11-23
+  ships: true
+- path: assets/px/gantry.png
+  origin: ai
+  tool: "SpriteCook generate_game_art with the game's own brick works, town hall, shed and houses uploaded as style references (assets 58502344, 06ac5790, e59c860b, 448eba61); cropped and scaled with Pillow (asset f51b5c58-189d-4301-8d3f-d5675fdeae49)"
+  model: "gpt-image-2.5-flare"
+  source: {vendor: "SpriteCook", product: "steel stockyard under a yellow gantry crane", url: "https://spritecook.ai"}
+  date: 2026-11-23
+  ships: true
+- path: assets/px/flats0.png
+  origin: ai
+  tool: "SpriteCook generate_game_art with the game's own brick works, town hall, shed and houses uploaded as style references (assets 58502344, 06ac5790, e59c860b, 448eba61); cropped and scaled with Pillow (asset 396e2808-b62d-44aa-a6a7-50b07db77e52)"
+  model: "gpt-image-2.5-flare"
+  source: {vendor: "SpriteCook", product: "six-storey apartment block, cream", url: "https://spritecook.ai"}
+  date: 2026-11-23
+  ships: true
+- path: assets/px/flats1.png
+  origin: ai
+  tool: "SpriteCook generate_game_art with the game's own brick works, town hall, shed and houses uploaded as style references (assets 58502344, 06ac5790, e59c860b, 448eba61); cropped and scaled with Pillow (asset 6e4a5ce4-71c3-40f1-93c2-0a979d4c3eb8)"
+  model: "gpt-image-2.5-flare"
+  source: {vendor: "SpriteCook", product: "apartment block with a shop, cream", url: "https://spritecook.ai"}
+  date: 2026-11-23
+  ships: true
+- path: assets/px/flats2.png
+  origin: ai
+  tool: "SpriteCook generate_game_art with the game's own brick works, town hall, shed and houses uploaded as style references (assets 58502344, 06ac5790, e59c860b, 448eba61); cropped and scaled with Pillow (asset ac15a2a3-cad1-40a3-9591-93e08250cb55)"
+  model: "gpt-image-2.5-flare"
+  source: {vendor: "SpriteCook", product: "seven-storey apartment block, ochre", url: "https://spritecook.ai"}
+  date: 2026-11-23
+  ships: true
+- path: assets/px/flats3.png
+  origin: ai
+  tool: "SpriteCook generate_game_art with the game's own brick works, town hall, shed and houses uploaded as style references (assets 58502344, 06ac5790, e59c860b, 448eba61); cropped and scaled with Pillow (asset 566dddbd-dd96-4ded-ad09-35b82c0d311d)"
+  model: "gpt-image-2.5-flare"
+  source: {vendor: "SpriteCook", product: "apartment block, ochre with tiled roof", url: "https://spritecook.ai"}
+  date: 2026-11-23
+  ships: true
+- path: assets/px/lvlx.png
+  origin: ai
+  tool: "SpriteCook generate_game_art with the game's brick works and shed as style references (assets 58502344, e59c860b); cropped with Pillow (asset 6e888709-47db-4ede-8f61-9f93866af2b8)"
+  model: "gpt-image-2.5-flare"
+  source: {vendor: "SpriteCook", product: "railway level crossing with barriers", url: "https://spritecook.ai"}
+  date: 2026-11-23
+  ships: true
+- path: assets/px/meadow0.png
+  origin: ai
+  tool: "SpriteCook generate_game_art with the game's houses and town hall as style references (assets 448eba61, 06ac5790); cropped with Pillow (asset 17559ee6-f661-4c15-93f3-2b4ade1caf34)"
+  model: "gpt-image-2.5-flare"
+  source: {vendor: "SpriteCook", product: "small patch of wild flowers", url: "https://spritecook.ai"}
+  date: 2026-11-23
+  ships: true
+- path: assets/px/meadow1.png
+  origin: ai
+  tool: "SpriteCook generate_game_art with the game's houses and town hall as style references (assets 448eba61, 06ac5790); cropped with Pillow (asset e84a596a-cd93-4498-bbf5-223fcaa3dcb4)"
+  model: "gpt-image-2.5-flare"
+  source: {vendor: "SpriteCook", product: "wider patch of flower meadow", url: "https://spritecook.ai"}
+  date: 2026-11-23
+  ships: true
+- path: assets/px/flowerbush.png
+  origin: ai
+  tool: "SpriteCook generate_game_art with the game's houses and town hall as style references (assets 448eba61, 06ac5790); cropped with Pillow (asset 5c84b2aa-33e9-4fd1-9969-bc704cf7fabf)"
+  model: "gpt-image-2.5-flare"
+  source: {vendor: "SpriteCook", product: "flowering bush", url: "https://spritecook.ai"}
+  date: 2026-11-23
+  ships: true
+- path: assets/px/bar_acc.png
+  origin: ai
+  tool: "SpriteCook generate_game_art with the game's lathe sprite mach_L5 as style reference (asset 10f64d76); cropped to its picture with Pillow (asset 668691dd-9859-43d1-ae62-7210f0712ab0); tinted to each metal in the game at draw time"
+  model: "gpt-image-2.5-flare"
+  source: {vendor: "SpriteCook", product: "raw round steel bar stock", url: "https://spritecook.ai"}
+  date: 2026-11-24
+  ships: true
+- path: assets/px/bar_all.png
+  origin: ai
+  tool: "SpriteCook generate_game_art with the steel bar as reference and the game's lathe as style; cropped to its picture with Pillow (asset 15827653-d13a-4b84-ab6e-f440c0f462ac); tinted to each metal in the game at draw time"
+  model: "gpt-image-2.5-flare"
+  source: {vendor: "SpriteCook", product: "raw round aluminium bar stock", url: "https://spritecook.ai"}
+  date: 2026-11-24
+  ships: true
+- path: assets/px/bar_ott.png
+  origin: ai
+  tool: "SpriteCook generate_game_art with the steel bar as reference and the game's lathe as style; cropped to its picture with Pillow (asset c8158d3f-275d-43b9-bfc0-ffdf5be1ca35); tinted to each metal in the game at draw time"
+  model: "gpt-image-2.5-flare"
+  source: {vendor: "SpriteCook", product: "raw round brass bar stock", url: "https://spritecook.ai"}
+  date: 2026-11-24
+  ships: true
+- path: assets/px/bar_inx.png
+  origin: ai
+  tool: "SpriteCook generate_game_art with edit of the steel bar (asset 668691dd); cropped to its picture with Pillow (asset 6c6e3e55-126c-4f4f-b95e-f16031521944); tinted to each metal in the game at draw time"
+  model: "gpt-image-2.5-flare"
+  source: {vendor: "SpriteCook", product: "raw round stainless steel bar stock", url: "https://spritecook.ai"}
+  date: 2026-11-24
+  ships: true
+- path: assets/px/bar_tit.png
+  origin: ai
+  tool: "SpriteCook generate_game_art with edit of the steel bar (asset 668691dd); cropped to its picture with Pillow (asset b76e1194-883a-4f24-8793-6bf901c77f93); tinted to each metal in the game at draw time"
+  model: "gpt-image-2.5-flare"
+  source: {vendor: "SpriteCook", product: "raw round titanium bar stock", url: "https://spritecook.ai"}
+  date: 2026-11-24
+  ships: true
+- path: assets/px/part_T.png
+  origin: ai
+  tool: "SpriteCook generate_game_art with the game's lathe sprite mach_L5 and the steel bar as style references (assets 10f64d76, 668691dd); cropped to its picture with Pillow (asset 7434f291-9c8d-447f-8436-d5b8adff2d1e); tinted to each metal in the game at draw time"
+  model: "gpt-image-2.5-flare"
+  source: {vendor: "SpriteCook", product: "cut bar workpiece (Barra tagliata)", url: "https://spritecook.ai"}
+  date: 2026-11-24
+  ships: true
+- path: assets/px/part_TD.png
+  origin: ai
+  tool: "SpriteCook generate_game_art with the game's lathe sprite mach_L5 and the steel bar as style references (assets 10f64d76, 668691dd); cropped to its picture with Pillow (asset 5953e2ad-f59a-46d9-b9c9-fd4a3f624ec2); tinted to each metal in the game at draw time"
+  model: "gpt-image-2.5-flare"
+  source: {vendor: "SpriteCook", product: "drilled spacer (Distanziale forato)", url: "https://spritecook.ai"}
+  date: 2026-11-24
+  ships: true
+- path: assets/px/part_TL.png
+  origin: ai
+  tool: "SpriteCook generate_game_art with the game's lathe sprite mach_L5 and the steel bar as style references (assets 10f64d76, 668691dd); cropped to its picture with Pillow (asset ade2268f-d9ab-4423-83c4-01d250c5a114); tinted to each metal in the game at draw time"
+  model: "gpt-image-2.5-flare"
+  source: {vendor: "SpriteCook", product: "turned pin (Perno tornito)", url: "https://spritecook.ai"}
+  date: 2026-11-24
+  ships: true
+- path: assets/px/part_TF.png
+  origin: ai
+  tool: "SpriteCook generate_game_art with the game's lathe sprite mach_L5 and the steel bar as style references (assets 10f64d76, 668691dd); cropped to its picture with Pillow (asset 6f0917b8-60cd-4062-8e01-951724657d51); tinted to each metal in the game at draw time"
+  model: "gpt-image-2.5-flare"
+  source: {vendor: "SpriteCook", product: "milled plate (Piastra fresata)", url: "https://spritecook.ai"}
+  date: 2026-11-24
+  ships: true
+- path: assets/px/part_TFL.png
+  origin: ai
+  tool: "SpriteCook generate_game_art with the game's lathe sprite mach_L5 and the steel bar as style references (assets 10f64d76, 668691dd); cropped to its picture with Pillow (asset aef1b577-8c93-4bcc-9fd6-4b09c3663b7d); tinted to each metal in the game at draw time"
+  model: "gpt-image-2.5-flare"
+  source: {vendor: "SpriteCook", product: "hub (Mozzo)", url: "https://spritecook.ai"}
+  date: 2026-11-24
+  ships: true
+- path: assets/px/part_TLF.png
+  origin: ai
+  tool: "SpriteCook generate_game_art with the game's lathe sprite mach_L5 and the steel bar as style references (assets 10f64d76, 668691dd); cropped to its picture with Pillow (asset 7a3350f4-3239-4a22-b1fe-36998430f24d); tinted to each metal in the game at draw time"
+  model: "gpt-image-2.5-flare"
+  source: {vendor: "SpriteCook", product: "splined shaft (Albero scanalato)", url: "https://spritecook.ai"}
+  date: 2026-11-24
+  ships: true
+- path: assets/px/part_TLD.png
+  origin: ai
+  tool: "SpriteCook generate_game_art with the game's lathe sprite mach_L5 and the steel bar as style references (assets 10f64d76, 668691dd); cropped to its picture with Pillow (asset d54ef5ca-d09b-4145-aa0a-6bb66b894441); tinted to each metal in the game at draw time"
+  model: "gpt-image-2.5-flare"
+  source: {vendor: "SpriteCook", product: "bushing (Boccola)", url: "https://spritecook.ai"}
+  date: 2026-11-24
+  ships: true
+- path: assets/px/part_TFD.png
+  origin: ai
+  tool: "SpriteCook generate_game_art with the game's lathe sprite mach_L5 and the steel bar as style references (assets 10f64d76, 668691dd); cropped to its picture with Pillow (asset 784ffe1b-1504-43d2-9b8f-8e9360a3e59b); tinted to each metal in the game at draw time"
+  model: "gpt-image-2.5-flare"
+  source: {vendor: "SpriteCook", product: "drilled flange (Flangia forata)", url: "https://spritecook.ai"}
+  date: 2026-11-24
+  ships: true
+- path: assets/px/part_TFLD.png
+  origin: ai
+  tool: "SpriteCook generate_game_art with the game's lathe sprite mach_L5 and the steel bar as style references (assets 10f64d76, 668691dd); cropped to its picture with Pillow (asset 9e94eb82-beae-4d44-aaf6-3116a916f28a); tinted to each metal in the game at draw time"
+  model: "gpt-image-2.5-flare"
+  source: {vendor: "SpriteCook", product: "spur gear (Ingranaggio)", url: "https://spritecook.ai"}
+  date: 2026-11-24
+  ships: true
+- path: assets/px/part_TLFD.png
+  origin: ai
+  tool: "SpriteCook generate_game_art with the game's lathe sprite mach_L5 and the steel bar as style references (assets 10f64d76, 668691dd); cropped to its picture with Pillow (asset 6819631d-d045-4bf3-b9f8-18a7eb6e97ce); tinted to each metal in the game at draw time"
+  model: "gpt-image-2.5-flare"
+  source: {vendor: "SpriteCook", product: "crankshaft (Albero motore)", url: "https://spritecook.ai"}
+  date: 2026-11-24
+  ships: true
+- path: assets/px/part_TX.png
+  origin: ai
+  tool: "SpriteCook generate_game_art with the game's lathe sprite mach_L5 and the steel bar as style references (assets 10f64d76, 668691dd); cropped to its picture with Pillow (asset 79be0319-1889-47cc-80f0-b06504b8ff05); tinted to each metal in the game at draw time"
+  model: "gpt-image-2.5-flare"
+  source: {vendor: "SpriteCook", product: "complex bracket (Staffa complessa)", url: "https://spritecook.ai"}
+  date: 2026-11-24
+  ships: true
+- path: assets/px/part_TFX.png
+  origin: ai
+  tool: "SpriteCook generate_game_art with the game's lathe sprite mach_L5 and the steel bar as style references (assets 10f64d76, 668691dd); cropped to its picture with Pillow (asset e32dde04-713c-4738-b3bf-8dfed6724529); tinted to each metal in the game at draw time"
+  model: "gpt-image-2.5-flare"
+  source: {vendor: "SpriteCook", product: "machined support (Supporto lavorato)", url: "https://spritecook.ai"}
+  date: 2026-11-24
+  ships: true
+- path: assets/px/part_TLX.png
+  origin: ai
+  tool: "SpriteCook generate_game_art with the game's lathe sprite mach_L5 and the steel bar as style references (assets 10f64d76, 668691dd); cropped to its picture with Pillow (asset a9d918ab-566c-4622-a6ed-d7992a458b57); tinted to each metal in the game at draw time"
+  model: "gpt-image-2.5-flare"
+  source: {vendor: "SpriteCook", product: "impeller (Girante turbina)", url: "https://spritecook.ai"}
+  date: 2026-11-24
+  ships: true
+- path: assets/px/part_TFDX.png
+  origin: ai
+  tool: "SpriteCook generate_game_art with the game's lathe sprite mach_L5 and the steel bar as style references (assets 10f64d76, 668691dd); light background flood-filled to transparency and cropped with Pillow (asset 9b413be9-a8d0-420a-90a4-e81dd71aeb4d); tinted to each metal in the game at draw time"
+  model: "gpt-image-2.5-flare"
+  source: {vendor: "SpriteCook", product: "engine block (Blocco motore)", url: "https://spritecook.ai"}
+  date: 2026-11-24
+  ships: true
+- path: assets/px/part_TLFDX.png
+  origin: ai
+  tool: "SpriteCook generate_game_art with the game's lathe sprite mach_L5 and the steel bar as style references (assets 10f64d76, 668691dd); cropped to its picture with Pillow (asset 8d3aae3f-8d37-4061-9c61-2bc141693700); tinted to each metal in the game at draw time"
+  model: "gpt-image-2.5-flare"
+  source: {vendor: "SpriteCook", product: "aero turbine blade (Pala aeronautica)", url: "https://spritecook.ai"}
+  date: 2026-11-24
+  ships: true
+- path: assets/px/work_op0.png
+  origin: ai
+  tool: "SpriteCook animate_game_art (pixel engine), animation 97b2b303-2e6a-45c7-9249-046c4ddae730 of a working pose c4e9284d (an edit of op0), from the game's own person pictures (side margins added so the source is at least 1:2); frames cut and laid in a strip with Pillow"
+  model: "pixel-engine (SpriteCook default animation model)"
+  source: {vendor: "SpriteCook", product: "operator op0 working at a machine panel, 8 frames", url: "https://spritecook.ai"}
+  date: 2026-11-24
+  ships: true
+- path: assets/px/work_op1.png
+  origin: ai
+  tool: "SpriteCook animate_game_art (pixel engine), animation b01296e4-7585-453e-bbb9-dc6ce68e7a84 of a working pose 3b6d53a1 (an edit of op1), from the game's own person pictures (side margins added so the source is at least 1:2); frames cut and laid in a strip with Pillow"
+  model: "pixel-engine (SpriteCook default animation model)"
+  source: {vendor: "SpriteCook", product: "operator op1 working at a machine panel, 8 frames", url: "https://spritecook.ai"}
+  date: 2026-11-24
+  ships: true
+- path: assets/px/cheer_op0.png
+  origin: ai
+  tool: "SpriteCook animate_game_art (pixel engine), animation 1204af29-d454-4a64-9ad6-9352b1e2a892 of op0 (padded upload 8e84ea38), from the game's own person pictures (side margins added so the source is at least 1:2); frames cut and laid in a strip with Pillow"
+  model: "pixel-engine (SpriteCook default animation model)"
+  source: {vendor: "SpriteCook", product: "operator op0 raising both arms, 8 frames", url: "https://spritecook.ai"}
+  date: 2026-11-24
+  ships: true
+- path: assets/px/cheer_op1.png
+  origin: ai
+  tool: "SpriteCook animate_game_art (pixel engine), animation 01e8ba52-f3ee-4523-950d-d46e4b150a11 of op1 (padded upload 7e7b1bc3), from the game's own person pictures (side margins added so the source is at least 1:2); frames cut and laid in a strip with Pillow"
+  model: "pixel-engine (SpriteCook default animation model)"
+  source: {vendor: "SpriteCook", product: "operator op1 raising both arms, 8 frames", url: "https://spritecook.ai"}
+  date: 2026-11-24
+  ships: true
+- path: assets/px/lift_mag0.png
+  origin: ai
+  tool: "SpriteCook animate_game_art (pixel engine), frames 1-4 of animation bfff4e50-4b68-4b1f-9b3d-1945cce91370 of mag0 (padded upload 3553c29c), from the game's own person pictures (side margins added so the source is at least 1:2); frames cut and laid in a strip with Pillow"
+  model: "pixel-engine (SpriteCook default animation model)"
+  source: {vendor: "SpriteCook", product: "storekeeper mag0 raising both arms to take a piece, 4 frames", url: "https://spritecook.ai"}
+  date: 2026-11-24
+  ships: true
+- path: assets/px/carry_mag0.png
+  origin: ai
+  tool: "SpriteCook animate_game_art (pixel engine), frames 4-8 of animation bfff4e50-4b68-4b1f-9b3d-1945cce91370 of mag0, from the game's own person pictures (side margins added so the source is at least 1:2); frames cut and laid in a strip with Pillow"
+  model: "pixel-engine (SpriteCook default animation model)"
+  source: {vendor: "SpriteCook", product: "storekeeper mag0 walking with both arms up, 5 frames", url: "https://spritecook.ai"}
+  date: 2026-11-24
+  ships: true
+- path: assets/px/lift_mag1.png
+  origin: ai
+  tool: "SpriteCook animate_game_art (pixel engine), frames 1-5 of animation d32c1bf7-5629-446d-9ad1-c928a9f4364a of mag1 (padded upload e2eb7c00), from the game's own person pictures (side margins added so the source is at least 1:2); frames cut and laid in a strip with Pillow"
+  model: "pixel-engine (SpriteCook default animation model)"
+  source: {vendor: "SpriteCook", product: "storekeeper mag1 raising both arms to take a piece, 5 frames", url: "https://spritecook.ai"}
+  date: 2026-11-24
+  ships: true
+- path: assets/px/carry_mag1.png
+  origin: ai
+  tool: "SpriteCook animate_game_art (pixel engine), frames 5-8 of animation d32c1bf7-5629-446d-9ad1-c928a9f4364a of mag1, from the game's own person pictures (side margins added so the source is at least 1:2); frames cut and laid in a strip with Pillow"
+  model: "pixel-engine (SpriteCook default animation model)"
+  source: {vendor: "SpriteCook", product: "storekeeper mag1 walking with both arms up, 4 frames", url: "https://spritecook.ai"}
+  date: 2026-11-24
+  ships: true
+- path: assets/px/carryb_mag0.png
+  origin: ai
+  tool: "SpriteCook animate_game_art (pixel engine), frames 5-8 of animation 1f1a0cf7-e5ce-49d2-812f-f45bf8e03ad1 of back_mag0 (padded upload 0955a95f), from the game's own person pictures (side margins added so the source is at least 1:2); frames cut and laid in a strip with Pillow"
+  model: "pixel-engine (SpriteCook default animation model)"
+  source: {vendor: "SpriteCook", product: "storekeeper mag0 from behind walking with both arms up, 4 frames", url: "https://spritecook.ai"}
+  date: 2026-11-24
+  ships: true
+- path: assets/px/carryb_mag1.png
+  origin: ai
+  tool: "SpriteCook animate_game_art (pixel engine), frames 4-8 of animation 1789498b-74d6-44bf-988f-5c090ff3cbf5 of back_mag1 (padded upload 0edb7530), from the game's own person pictures (side margins added so the source is at least 1:2); frames cut and laid in a strip with Pillow"
+  model: "pixel-engine (SpriteCook default animation model)"
+  source: {vendor: "SpriteCook", product: "storekeeper mag1 from behind walking with both arms up, 5 frames", url: "https://spritecook.ai"}
+  date: 2026-11-24
+  ships: true
+- path: assets/px/workb_op0.png
+  origin: ai
+  tool: "SpriteCook animate_game_art (pixel engine), frames 1-4, played forward and back, of animation 04af2f76-4dd3-43ae-b926-bc10e87baa31 of back_op0 (padded upload 305c4e9d); its last four frames drew a hand-held panel and are left out, from the game's own person pictures (side margins added so the source is at least 1:2); frames cut and laid in a strip with Pillow"
+  model: "pixel-engine (SpriteCook default animation model)"
+  source: {vendor: "SpriteCook", product: "operator op0 from behind working at the machine, 8 frames", url: "https://spritecook.ai"}
+  date: 2026-11-24
+  ships: true
+- path: assets/px/workb_op1.png
+  origin: ai
+  tool: "SpriteCook animate_game_art (pixel engine), frames 4-8, played forward and back, of animation 59d09f13-4db4-46cd-8be2-6cf781f6a9ce of back_op1 (padded upload b6901220), from the game's own person pictures (side margins added so the source is at least 1:2); frames cut and laid in a strip with Pillow"
+  model: "pixel-engine (SpriteCook default animation model)"
+  source: {vendor: "SpriteCook", product: "operator op1 from behind working at the machine, 8 frames", url: "https://spritecook.ai"}
+  date: 2026-11-24
+  ships: true
+- path: assets/px/scrap_L.png
+  origin: ai
+  tool: "SpriteCook generate_game_art with the game's lathe sprite mach_L5 and the steel bar as style references (assets 10f64d76, 668691dd); cropped with Pillow (asset 0584fd76-c3c9-47e3-acf8-a95bb2556545); tinted to each metal in the game at draw time"
+  model: "gpt-image-2.5-flare"
+  source: {vendor: "SpriteCook", product: "reject turned partway on the lathe", url: "https://spritecook.ai"}
+  date: 2026-11-24
+  ships: true
+- path: assets/px/scrap_F.png
+  origin: ai
+  tool: "SpriteCook generate_game_art with the game's lathe sprite mach_L5 and the steel bar as style references (assets 10f64d76, 668691dd); cropped with Pillow (asset 0da25819-6e24-438a-adf2-4e80d0277f71); tinted to each metal in the game at draw time"
+  model: "gpt-image-2.5-flare"
+  source: {vendor: "SpriteCook", product: "reject block from the milling machine", url: "https://spritecook.ai"}
+  date: 2026-11-24
+  ships: true
+- path: assets/px/scrap_D.png
+  origin: ai
+  tool: "SpriteCook generate_game_art with the game's lathe sprite mach_L5 and the steel bar as style references (assets 10f64d76, 668691dd); cropped with Pillow (asset 7be810b6-36cd-4c39-9584-ec67955d0de3); tinted to each metal in the game at draw time"
+  model: "gpt-image-2.5-flare"
+  source: {vendor: "SpriteCook", product: "reject bar drilled at uneven spacing", url: "https://spritecook.ai"}
+  date: 2026-11-24
+  ships: true
+- path: assets/px/scrap_X.png
+  origin: ai
+  tool: "SpriteCook generate_game_art with the game's lathe sprite mach_L5 and the steel bar as style references (assets 10f64d76, 668691dd); cropped with Pillow (asset d8577581-433e-46b3-8ebe-ba6aca786c39); tinted to each metal in the game at draw time"
+  model: "gpt-image-2.5-flare"
+  source: {vendor: "SpriteCook", product: "reject chunk from the five-axis machine", url: "https://spritecook.ai"}
+  date: 2026-11-24
   ships: true

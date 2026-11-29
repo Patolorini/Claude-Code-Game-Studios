@@ -1,0 +1,28 @@
+{"machines":["T op","L op","F op"],"atWork":true}
+mach calls [[6,"work",2],[7,"work",2],[8,"cheer",6],["crew6",null,null],["crew11",null,null],["crew16",null,null],[0,null,null],[0,null,null],[6,7,8]]
+cheer state {"out":true,"cur":false,"outRes":true,"op":3,"present":true,"cheerAt":7.581799999999814,"now":9.589,"atWork":true}
+haulers [{"id":"21","carry":true,"path":0,"wait":-0.02,"liftDur":0.9,"mem":{"moved":11163}},{"id":"26","carry":true,"path":1,"wait":0,"mem":{"moved":11163}}]
+ERR []
+== qa.js
+sandbox skills -> ok
+ERRORS 0
+== qa2.js
+ERRORS 0 
+== vis.t.js
+{"site":"Grande stabilimento","stage":4,"issues":{}}
+ERR []
+== walls.t.js
+}
+ERR []
+== off.t.js
+ERR []
+== glass.t.js
+{"samples":61357,"nearGlass":0,"inPot":0,"worst":0.30041892698500305,"eg":[]} ERR []
+== preload.t.js
+listed 195 asked 195 pending 0 bad [] not listed [] listed but gone [] ERR []
+== r115/walk.t.js
+walkb_tech1.png: feet jump 3.0 -> 0.0 px, body slide 0.2 -> 0.1, size change at start/stop 0.5 -> 0.0, feet change at start/stop 0.0 -> 0.0
+ERR []
+== r115/tap.t.js
+placed ["T1","L2","F3","D4","X5","T1","L2","F3","D4","X5"]
+{"onDrawing":18,"onDrawingOpened":18,"onEmptyFloor":14,"onEmptyFloorOpened":0,"eg":[],"emptyFloorTheOldTapAreaCovered":14} ERR []

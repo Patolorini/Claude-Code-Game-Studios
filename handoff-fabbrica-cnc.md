@@ -118,10 +118,10 @@ You are continuing work from a previous chat. That chat is gone; this file is th
 | BIG church / hall | c 6, r 10.5, 4×2 / c 17, r 14, 3×2 |
 | GROWTH spostati | station 23.5,4 · houses 1,28 · offices 21,16.5 · market 21.5,26 · houses 51,24.4 |
 
-- SpriteCook: crediti rimasti 318; modello usato `gpt-image-2.5-flare`; le uscite pixel a volte si schiacciano (32 px): usare sempre il `raw_url` (check_job_status verbose) e ritagliare con lo script `split.py`.
+- SpriteCook: crediti rimasti 50 (al 2026-11-29); modello usato `gpt-image-2.5-flare`; le uscite pixel a volte si schiacciano (32 px): usare sempre il `raw_url` (check_job_status verbose) e ritagliare con lo script `split.py`.
 - Artifact: https://claude.ai/artifact/JE1Fkh7S5umczMBtZT4YXo (versione 24, con le iterazioni 82-104; pubblicata con config.js + assets/mach_*.png + assets/px/*.png nella mappa files)
 - Ultimo commit: vedi git log (iterazioni 82-88)
-- Ultima iterazione registrata: 104
+- Ultima iterazione registrata: 133 (105-133 salvate il 2026-11-29: strade asfaltate e incroci, vialetti, laghetti, città a tasselli contro il lag, app native Capacitor in `apps/workline-factory/` (APK Android compilato qui, progetto iOS pronto), hit box macchine, camminate stabili, pezzi e barre SpriteCook, animazioni lavoro/esultanza/sollevamento, magazziniere che va dall'operatore, dintorni scuri, scarti, pezzo a terra dopo 2,5 s, colori dei capelli per tutti i lavoratori (HAIR_RULE, hairOf), tutorial dei minigiochi con tasto "?")
 - SpriteCook: crediti rimasti 2444 (l'utente ha ricaricato). Camminate = animate_game_art da sprite caricato (create_asset_upload + PUT + finalize), sprite allargato a 1:2, 20 crediti l'una, una alla volta; strip 8 fotogrammi in assets/px/walk_<ruolo><faccia>.png (script strip.py: ritaglio comune + rimozione puntini)
 - Anteprima separata (per provare prima di salvare): https://claude.ai/artifact/QA2C3su7Bj12ZuLDcUP2cc
 
@@ -134,12 +134,13 @@ You are continuing work from a previous chat. That chat is gone; this file is th
 ## 10. Work state
 | Item | Status | Version / location | Notes |
 |---|---|---|---|
-| Gioco | salvato | `prototypes/fabbrica-cnc/index.html` + `config.js` | iterazioni 1-97 |
+| Gioco | salvato | `prototypes/fabbrica-cnc/index.html` + `config.js` | iterazioni 1-133 |
 | Asset nuovi | salvati | `prototypes/fabbrica-cnc/assets/px/` + `provenance.yaml` | tutti registrati |
 | Anteprima città | solo nello scratchpad | `evidence/iter87-city-preview.png` | la pagina HTML dell'anteprima non è nel repo |
 | Prova 3D | da togliere (chiedere) | `assets/hd/` | non usata; il comando rm era stato bloccato |
 | Brief | aggiornato | `design/game-brief.md` = `prototypes/fabbrica-cnc/brief.md` | righe "After play:" fino alla 86 |
-| Registro | aggiornato | `evidence/changes.tsv` | iterazioni 82-97 |
+| Registro | aggiornato | `evidence/changes.tsv` | iterazioni 82-133 |
+| App native | salvate | `apps/workline-factory/` (Capacitor 6, `com.worklinefactory.game`) | build Android: `bash scripts/copy-web.sh && npx cap sync && cd android && ./gradlew assembleDebug`; serve un Android SDK (ANDROID_HOME); iOS da compilare su Mac |
 | Screenshot | salvati | `evidence/iter82-*.png` … `iter88-*.png` | |
 | Build condivisa | pubblicata (v23) | `bash .claude/scripts/one-shot-share.sh prototypes/fabbrica-cnc` → `dist/` | poi Artifact publish file_path `.../dist/index.html`, files {"config.js": "prototypes/fabbrica-cnc/dist/config.js"}, url sopra |
 | Controlli | — | `bash .claude/scripts/one-shot-check.sh prototypes/fabbrica-cnc --keep` (ultima riga attesa "keep lines 0 pinned 0") | qa.js, qa2.js, town.t.js, vis.t.js, walls.t.js erano nello scratchpad (non nel repo): vanno ricreati se servono |

@@ -1,0 +1,26 @@
+{
+  "appId": "com.worklinefactory.game",
+  "appName": "Workline Factory",
+  "webDir": "www",
+  "backgroundColor": "#141a2e",
+  "android": {
+    "minWebViewVersion": 80,
+    "allowMixedContent": false
+  },
+  "ios": {
+    "contentInset": "never",
+    "scrollEnabled": false,
+    "backgroundColor": "#141a2e"
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 600,
+      "backgroundColor": "#141a2e",
+      "showSpinner": false
+    },
+    "StatusBar": {
+      "overlaysWebView": true,
+      "style": "DARK"
+    }
+  }
+}

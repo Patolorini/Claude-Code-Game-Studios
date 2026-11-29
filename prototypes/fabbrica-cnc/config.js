@@ -237,6 +237,12 @@ window.CONFIG = {
   machLevelStep: { value: 0.1, min: 0, max: 0.2, step: 0.01 },  // ogni livello in meno la macchina è disegnata il 10% più piccola
   shadowLen: { value: 0.6, min: 0.2, max: 1.2, step: 0.05 },     // lunghezza delle ombre delle macchine rispetto alla loro altezza
   pillars: { value: 0, min: 0, max: 1, step: 1 },            // 1 = pilastri portanti messi a caso nel capannone
+  piecePx: { value: 18, min: 8, max: 40, step: 1 },           // grandezza (lato maggiore, in pixel a zoom 1) dei pezzi lavorati disegnati sulle macchine e in mano agli operai
+  barPx: { value: 24, min: 8, max: 48, step: 1 },             // grandezza (lato maggiore, in pixel a zoom 1) di una barra grezza
+  pieceTint: { value: 0.85, min: 0, max: 1, step: 0.05 },     // quanto il colore del materiale tinge un pezzo lavorato (l'acciaio resta com'è)
+  darkOutside: { value: 1, min: 0, max: 1, step: 1 },          // 1: dentro la fabbrica si vede solo lo stabilimento, i dintorni sono al buio; 0: si vedono i dintorni
+  outsideCut: { value: 160, min: 40, max: 400, step: 10 },      // quanti pixel sopra il pavimento resta visibile la colonna dello stabilimento (macchine alte e persone vicino ai muri di fondo)
+  machTapPad: { value: 6, min: 0, max: 30, step: 1 },         // margine in pixel dello schermo intorno al disegno di una macchina che conta ancora come tocco sulla macchina
   machSpriteFit: { value: 0.96, min: 0.6, max: 1.2, step: 0.01 }, // larghezza degli sprite delle macchine rispetto all'ingombro sullo schermo
   backdropScale: { value: 2.5, min: 1, max: 6, step: 0.1 }, // celle di fabbrica per ogni cella della mappa: quanto è ingrandito il quartiere intorno
   perkSpeed: { value: 0.8, min: 0.3, max: 1, step: 0.05 },   // abilità 'più veloce': tempo per pezzo moltiplicato per questo
@@ -251,7 +257,40 @@ window.CONFIG = {
   sitC: { value: 0.40, min: 0, max: 1, step: 0.01 },         // dove sta la sedia di chi lavora al pc, lungo la colonna della scrivania
   sitR: { value: 0.72, min: 0, max: 1, step: 0.01 },         // e lungo la riga
   sitH: { value: 1.0, min: 0.4, max: 1.4, step: 0.01 },     // altezza di chi è seduto rispetto a chi è in piedi        // facce diverse per mestiere (2 hanno la camminata animata)
+  backdropMargin: { value: 0.35, min: 0, max: 1, step: 0.05 }, // bordo extra dello sfondo attorno alla fabbrica: trascinando la vista lo si sposta senza ridisegnarlo
+  backdropRefresh: { value: 10, min: 1, max: 60, step: 1 },   // ogni quanti secondi si ridisegna comunque lo sfondo
+  officeWallGap: { value: 0.3, min: 0.1, max: 0.6, step: 0.05 }, // quanto gli impiegati stanno lontani dalle vetrate dell'ufficio (celle)
+  parkIndK: { value: 0.45, min: 0, max: 1, step: 0.05 },      // da quanto è industriale una via in su si mettono i grandi capannoni in fila
+  texMip: { value: 1, min: 0, max: 1, step: 1 },            // 1: da lontano le texture (campi, erba, strade) usano copie rimpicciolite e sfumate, così non sfarfallano
+  streetW: { value: 0.8, min: 0.5, max: 1.2, step: 0.05 },     // larghezza di tutte le strade (vie, strade dei camion, sterrate), in celle
+  bridgeHalf: { value: 1.75, min: 1.2, max: 2.5, step: 0.05 },   // mezza lunghezza di ogni ponte: tutti uguali
+  plainSurroundings: { value: 1, min: 0, max: 1, step: 1 }, // 1: attorno alla fabbrica solo piazzale, strada per lo scarico, container, camion ed erba (0: il quartiere della mappa)
+  surrLots: { value: 5, min: 0, max: 12, step: 1 },          // quanti gruppi di container o camion parcheggiati attorno alla fabbrica
+  apron: { value: 2.5, min: 0, max: 6, step: 0.5 },          // larghezza del piazzale in cemento attorno alla fabbrica (celle)
+  grassPatch: { value: 0.55, min: 0, max: 1, step: 0.05 },   // più è alto, meno macchie d'erba
+  surrTreeEvery: { value: 16, min: 4, max: 60, step: 1 },    // attorno alla fabbrica, un albero ogni tante celle d'erba
+  bridges: { value: 0, min: 0, max: 1, step: 1 },           // 1: ponti dove le strade attraversano il fiume (il fiume ora corre in campagna, nessuna strada lo attraversa)
+  flowerEvery: { value: 9, min: 3, max: 80, step: 1 },     // un ciuffo di fiori ogni tante celle d'erba libere (città e dintorni)
+  entryPath: { value: 1, min: 0, max: 1, step: 1 },           // 1: vialetto con piante e fiori davanti all'ingresso del personale
+  entryPathLen: { value: 2.6, min: 1, max: 5, step: 0.1 },    // lunghezza del vialetto (celle)
+  roadReach: { value: 1.5, min: 0.5, max: 4, step: 0.1 },
+  tileBudgetMs: { value: 5, min: 1, max: 30, step: 1 },        // millisecondi per fotogramma per disegnare i pezzi nuovi del terreno della città mentre ti sposti
+  tileKeep: { value: 160, min: 20, max: 600, step: 10 },        // quanti pezzi di terreno della città tenere pronti in memoria
+  driveReach: { value: 0.9, min: 0.3, max: 3, step: 0.1 },   // un edificio più lontano di tante celle dal bordo di una strada riceve un vialetto fino alla strada più vicina
+  driveW: { value: 0.42, min: 0.2, max: 0.8, step: 0.02 },     // mezza larghezza dell'asfalto di un vialetto (una via è 0.6)    // una casa o un parcheggio di camion deve avere una strada entro tante celle
+  autoRes: { value: 1, min: 0, max: 1, step: 1 },           // 1: se il gioco rallenta disegna meno pixel da solo
+  resMin: { value: 0.5, min: 0.3, max: 1, step: 0.05 },      // la risoluzione più bassa che può usare
+  resLowFps: { value: 28, min: 10, max: 60, step: 1 },        // sotto questi fotogrammi al secondo abbassa la risoluzione
+  resHighFps: { value: 50, min: 20, max: 120, step: 1 },      // sopra questi la rialza
+  maxPixelRatio: { value: 2, min: 1, max: 4, step: 0.5 },     // densità di pixel massima (schermi retina a 3x disegnano come 2x)
   menuSlide: { value: 8, min: 3, max: 20, step: 1 },        // secondi per ogni vista del menu (città, fabbrica)
+  workFps: { value: 7, min: 2, max: 16, step: 1 },            // fotogrammi al secondo dell'animazione di lavoro degli operatori alla macchina
+  handOff: { value: 0.6, min: 0.3, max: 1.2, step: 0.05 },     // a che distanza dall'operatore si ferma il magazziniere per prendere il pezzo finito
+  cheerTime: { value: 2.5, min: 0.5, max: 10, step: 0.5 },    // secondi che l'operatore tiene il pezzo finito alzato al cielo prima di posarlo a terra davanti a sé
+  liftTime: { value: 0.9, min: 0.2, max: 3, step: 0.1 },       // secondi che il magazziniere impiega a prendere il pezzo finito e alzarlo sopra la testa
+  hairColours: { value: 1, min: 0, max: 1, step: 1 },          // 1: gli operatori hanno colori di capelli diversi tra loro (biondo, ramato, grigio, castano, nero), sulle stesse immagini e animazioni
+  walkStride: { value: 0.8, min: 0.4, max: 1.6, step: 0.05 },  // strada percorsa in un passo completo (8 fotogrammi), in altezze della persona: le gambe seguono il terreno, non il tempo
+  walkTurnK: { value: 0.3, min: 0, max: 0.9, step: 0.05 },     // quanto deve cambiare la direzione prima che una persona si giri (evita lo scatto avanti-indietro tra vista davanti e di spalle)
   walkFps: { value: 9, min: 4, max: 16, step: 1 },          // velocità dei fotogrammi della camminata
   idleSpeed: { value: 1.2, min: 0.3, max: 3, step: 0.1 }, // celle al secondo di chi non ha una macchina e passeggia
   idleWaitMin: { value: 3, min: 0, max: 20, step: 1 }, // secondi fermo tra una passeggiata e l'altra

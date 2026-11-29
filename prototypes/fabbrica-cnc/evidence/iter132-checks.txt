@@ -1,0 +1,21 @@
+== qa.js
+sandbox -> ["play",50]
+sandbox skills -> ok
+ERRORS 0
+== qa2.js
+ERRORS 0 
+== vis.t.js
+{"site":"Fabbrica moderna","stage":3,"issues":{}}
+{"site":"Grande stabilimento","stage":4,"issues":{}}
+ERR []
+== walls.t.js
+{}
+ERR []
+== off.t.js
+ERR []
+== preload.t.js
+listed 201 asked 201 pending 0 bad [] not listed [] listed but gone [] ERR []
+== r115/walk.t.js
+walkb_tech0.png: feet jump 3.5 -> 0.0 px, body slide 0.5 -> 0.1, size change at start/stop 1.5 -> 0.0, feet change at start/stop 0.0 -> 0.0
+walkb_tech1.png: feet jump 3.0 -> 0.0 px, body slide 0.2 -> 0.1, size change at start/stop 0.5 -> 0.0, feet change at start/stop 0.0 -> 0.0
+ERR []

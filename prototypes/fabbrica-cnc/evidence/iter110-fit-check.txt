@@ -1,0 +1,4 @@
+fitted (as the game draws):
+{"cases":135,"overhang":0,"eg":[]} ERR []
+raw footprint (before):
+{"cases":135,"overhang":78,"eg":["shed on 6x2: 32px out","shed on 2x6: 33px out","shed on 5x2: 20px out","shed on 4x3: 11px out","shed on 3x3: 22px out","shed on 2x2: 14px out","containers on 6x2: 66px out","containers on 2x6: 61px out","containers on 5x2: 49px out","containers on 4x3: 17px out","containers on 3x2: 17px out","containers on 2x1: 16px out"]} ERR []
