@@ -119,7 +119,7 @@ You are continuing work from a previous chat. That chat is gone; this file is th
 | GROWTH spostati | station 23.5,4 · houses 1,28 · offices 21,16.5 · market 21.5,26 · houses 51,24.4 |
 
 - SpriteCook: crediti rimasti 50 (al 2026-11-29); modello usato `gpt-image-2.5-flare`; le uscite pixel a volte si schiacciano (32 px): usare sempre il `raw_url` (check_job_status verbose) e ritagliare con lo script `split.py`.
-- Artifact: https://claude.ai/artifact/JE1Fkh7S5umczMBtZT4YXo (versione 24, con le iterazioni 82-104; pubblicata con config.js + assets/mach_*.png + assets/px/*.png nella mappa files)
+- Artifact: https://claude.ai/artifact/JE1Fkh7S5umczMBtZT4YXo (versione 25, con le iterazioni 82-133; pubblicata con config.js + assets/mach_*.png + assets/px/*.png nella mappa files)
 - Ultimo commit: vedi git log (iterazioni 82-88)
 - Ultima iterazione registrata: 133 (105-133 salvate il 2026-11-29: strade asfaltate e incroci, vialetti, laghetti, città a tasselli contro il lag, app native Capacitor in `apps/workline-factory/` (APK Android compilato qui, progetto iOS pronto), hit box macchine, camminate stabili, pezzi e barre SpriteCook, animazioni lavoro/esultanza/sollevamento, magazziniere che va dall'operatore, dintorni scuri, scarti, pezzo a terra dopo 2,5 s, colori dei capelli per tutti i lavoratori (HAIR_RULE, hairOf), tutorial dei minigiochi con tasto "?")
 - SpriteCook: crediti rimasti 2444 (l'utente ha ricaricato). Camminate = animate_game_art da sprite caricato (create_asset_upload + PUT + finalize), sprite allargato a 1:2, 20 crediti l'una, una alla volta; strip 8 fotogrammi in assets/px/walk_<ruolo><faccia>.png (script strip.py: ritaglio comune + rimozione puntini)
