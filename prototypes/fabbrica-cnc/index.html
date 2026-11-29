@@ -25,7 +25,8 @@
 
 // ---- Built to be checked ----------------------------------------------------------------
 const params = new URLSearchParams(location.search);
-const tune = new Proxy({}, { get: (_, k) => CONFIG[k].value }); // live: tune.speed is CONFIG.speed.value
+const TUNE_WARNED = new Set();
+const tune = new Proxy({}, { get: (_, k) => { const c = typeof k === 'string' ? CONFIG[k] : null; if (c) return c.value; if (typeof k === 'string' && !TUNE_WARNED.has(k)) { TUNE_WARNED.add(k); console.warn('tune: no such setting ' + k); } return undefined; } }); // live: tune.speed is CONFIG.speed.value; an unknown name warns once instead of stopping the game
 const STEP = 1 / 60;            // simulation step in seconds; motion is per second, never per frame
 const W = 1280, H = 720;        // logical size
 const PIXEL = false;            // the canvas stays smooth; the workers are drawn as pixel sprites
@@ -424,11 +425,49 @@ function serialize() {
     })),
   });
 }
-function save() { try { localStorage.setItem(SAVE_KEY, serialize()); } catch (_) { /* storage blocked: play on */ } }
+const SAVE_VERSION = 9;
+const SAVE_MIGRATIONS = {}; /* SAVE_MIGRATIONS[n](d) turns a version n save into a version n + 1 one: none exist yet, the day the format changes this is where old saves are carried over */
+const SAVE_SCENES = ['play', 'pause']; // the scenes whose state is a real game: only these may be saved when the page is hidden (the title holds an empty new game)
+function storeGet(k) { try { return localStorage.getItem(k); } catch (_) { return null; } }
+function storeSet(k, v) { try { localStorage.setItem(k, v); return true; } catch (_) { return false; /* storage blocked or full: play on */ } }
+function save() { storeSet(SAVE_KEY, serialize()); }
+function saveOnHide() { if (SAVE_SCENES.indexOf(scene) >= 0 && state && !state.skip && state.buildings && state.buildings.length) save(); }
 function hasSave() { try { return !!localStorage.getItem(SAVE_KEY); } catch (_) { return false; } }
-function load() {
-  let d; try { d = JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (_) { return false; }
-  if (!d || d.v !== 9) return false;
+const numOr = (v, def, lo, hi) => { v = Number(v); if (!isFinite(v)) return def; return Math.min(hi === undefined ? v : hi, Math.max(lo === undefined ? v : lo, v)); };
+const objOr = (v, def) => v && typeof v === 'object' && !Array.isArray(v) ? v : def;
+const arrOr = (v, def) => Array.isArray(v) ? v : def;
+const toolTop = () => { let n = 1; while (('toolCost' + (n + 1)) in CONFIG) n++; return Math.max(1, Math.min(tune.toolMax, n)); }; // the highest tool level that has a price
+function cleanSave(d) { // a save with every field in range and of the right kind; null when there is nothing to rebuild a factory from. A good save comes out unchanged
+  if (!d || typeof d !== 'object' || !Array.isArray(d.buildings)) return null;
+  const tileOk = k => typeof k === 'string' && /^-?\d+,-?\d+$/.test(k), cellOk = o => o && typeof o === 'object' && typeof o.k === 'string' && isFinite(o.c) && isFinite(o.r) && (o.k !== 'mach' || (MACH[o.type] && isFinite(o.id)));
+  let maxId = 0; const buildings = [];
+  for (const bd of d.buildings) {
+    if (!bd || typeof bd !== 'object') continue;
+    const tiles = arrOr(bd.tiles, []).filter(tileOk); if (!tiles.length) continue;
+    const cells = arrOr(bd.cells, []).filter(cellOk).map(o => o.k !== 'mach' ? o : Object.assign({}, o, { dir: numOr(o.dir, 0, 0, 3), phase: numOr(o.phase, 0, 0, 2), pct: arrOr(o.pct, []).map(v => v == null ? null : numOr(v, null)), net: o.net == null ? null : numOr(o.net, null), age: numOr(o.age, 0, 0), mk: Math.round(numOr(o.mk, 1, 1, 5)), input: typeof o.input === 'string' ? o.input : '' }));
+    for (const o of cells) if (o.k === 'mach') maxId = Math.max(maxId, o.id);
+    const id = isFinite(bd.id) ? bd.id : null; if (id != null) maxId = Math.max(maxId, id);
+    const wh = objOr(bd.wh, null);
+    buildings.push(Object.assign({}, bd, { id, name: typeof bd.name === 'string' ? bd.name : 'Capannone', tiles, cells, stage: Math.round(numOr(bd.stage, 0, 0, TIERS.length - 1)), workers: Math.round(numOr(bd.workers, 0, 0, 200)), lines: arrOr(bd.lines, []), lineSeq: numOr(bd.lineSeq, 0, 0), store: objOr(bd.store, {}), keep: objOr(bd.keep, {}), wh: wh ? Object.assign({}, wh, { orders: arrOr(wh.orders, []) }) : null }));
+  }
+  if (!buildings.length) return null;
+  const crew = arrOr(d.crew, []).filter(c => c && typeof c === 'object' && isFinite(c.id)); /* crew ids are their own sequence: only buildings and machines draw from nextId */
+  for (const b of buildings) if (b.id == null) b.id = ++maxId;
+  const src = objOr(d.tools, {}), tools = {}; TOOLS.forEach(t => { tools[t.key] = Math.round(numOr(src[t.key], 1, 1, toolTop())); });
+  return Object.assign({}, d, {
+    coins: numOr(d.coins, 0), xp: numOr(d.xp, 0, 0), level: Math.round(numOr(d.level, 1, 1, tune.maxLevel)), sold: numOr(d.sold, 0, 0), earned: numOr(d.earned, 0, 0),
+    tokens: d.tokens == null ? d.tokens : numOr(d.tokens, 0, 0), t: numOr(d.t, 0, 0), siteStart: numOr(d.siteStart, 0, 0), goal: Math.round(numOr(d.goal, 0, 0)), worldSeed: Math.round(numOr(d.worldSeed, 0)),
+    hired: numOr(d.hired, 0, 0), jobsDone: numOr(d.jobsDone, 0, 0), perks: objOr(d.perks, {}), ledger: objOr(d.ledger, null), found: arrOr(d.found, []), seenRec: arrOr(d.seenRec, []), howSeen: arrOr(d.howSeen, []),
+    tools, crew, buildings, nextId: Math.max(Math.round(numOr(d.nextId, 1, 1)), maxId + 1), cur: Math.round(numOr(d.cur, 0, 0)),
+  });
+}
+function loadFrom(raw) { // builds the game from one saved text; false (the game then starts new) when the text cannot be turned into a game
+  let d; try { d = JSON.parse(raw); } catch (_) { return false; }
+  if (!d || typeof d !== 'object') return false;
+  d.v = Math.round(Number(d.v));
+  while (d.v < SAVE_VERSION && SAVE_MIGRATIONS[d.v]) { const from = d.v; d = SAVE_MIGRATIONS[from](d); d.v = from + 1; }
+  if (d.v !== SAVE_VERSION) return false; // older with no migration, or written by a newer app than this one
+  d = cleanSave(d); if (!d) return false;
   reset(); state.buildings = [];
   Object.assign(state, { coins: d.coins, xp: d.xp, level: d.level, sold: d.sold, earned: d.earned || 0, tools: d.tools, crew: d.crew || [], found: d.found, t: d.t || 0, siteStart: d.siteStart || 0, goal: d.goal, nextId: d.nextId, entered: !!d.entered, welcome: 0 });
   state.worldSeed = d.worldSeed || 0; setWorld(state.worldSeed); // the same world as when it was saved
@@ -450,6 +489,57 @@ function load() {
   }
   crewSync(); state.cur = Math.min(state.buildings.length - 1, d.cur || 0); F = state.buildings[state.cur]; centerCam();
   return true;
+}
+function loadRaw(raw) { try { return loadFrom(raw); } catch (e) { events.push({ type: 'loadFail', msg: String(e && e.message) }); return false; } }
+function load() { // the saved game; an unreadable one is kept aside (the autosave would overwrite it) and the copy made when the game was last opened takes its place
+  const raw = storeGet(SAVE_KEY); if (!raw) return false;
+  if (loadRaw(raw)) { storeSet(SAVE_KEY + '_prev', raw); return true; }
+  storeSet(SAVE_KEY + '_bad', raw);
+  const prev = storeGet(SAVE_KEY + '_prev');
+  if (prev && prev !== raw && loadRaw(prev)) { storeSet(SAVE_KEY, prev); toast('Salvataggio non leggibile: ripristinata la copia precedente', '#ffb35b'); return true; }
+  return false;
+}
+function openSaveBox() { // a window over the game (real page buttons, so the phone allows copy and paste): the save as text to copy, or a pasted one to load
+  if (document.getElementById('saveBox')) return;
+  const live = scene === 'pause'; if (live) save();
+  const mainText = storeGet(SAVE_KEY) || '', bad = storeGet(SAVE_KEY + '_bad');
+  const el = (tag, css, txt) => { const e = document.createElement(tag); if (css) e.style.cssText = css; if (txt) e.textContent = txt; return e; };
+  const wrap = el('div', 'position:fixed;top:0;left:0;right:0;bottom:0;z-index:20;display:flex;align-items:center;justify-content:center;background:rgba(10,14,20,0.85);font-family:' + FONT + ';color:#e6e1d3;');
+  wrap.id = 'saveBox';
+  const panel = el('div', 'box-sizing:border-box;width:min(640px,94vw);max-height:92vh;overflow:auto;padding:18px;border-radius:14px;background:#4a2f1d;border:3px solid #f2c230;');
+  const btnCss = 'min-height:48px;padding:0 16px;margin:6px 8px 0 0;border-radius:10px;border:2px solid #8a6a10;background:#f2c230;color:#2b2b2b;font:bold 16px ' + FONT + ';';
+  const ta = el('textarea', 'box-sizing:border-box;width:100%;height:28vh;min-height:70px;max-height:150px;border-radius:8px;border:2px solid #8a6a10;background:#1b2229;color:#e6e1d3;font:13px monospace;padding:8px;');
+  ta.value = live ? serialize() : mainText; ta.setAttribute('autocomplete', 'off'); ta.setAttribute('autocapitalize', 'off'); ta.setAttribute('spellcheck', 'false');
+  for (const ev of ['keydown', 'keyup', 'keypress']) ta.addEventListener(ev, e => { e.stopPropagation(); if (ev === 'keydown' && e.key === 'Escape') close(); }); // typing here must not reach the game's keys
+  const msg = el('div', 'min-height:22px;margin-top:8px;font-size:15px;color:#bfe3ff;');
+  const say = (t, ok) => { msg.textContent = t; msg.style.color = ok ? '#7ef0a0' : '#ffb3a8'; };
+  const close = () => { if (wrap.parentNode) wrap.parentNode.removeChild(wrap); };
+  const copy = () => {
+    ta.focus(); ta.select();
+    const done = () => say('Copiato: incollalo in un messaggio o in una nota per tenerlo al sicuro', true), fail = () => say('Non riesco a copiare da solo: tieni premuto sul testo e scegli Copia', false);
+    try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(ta.value).then(done, () => { try { document.execCommand('copy') ? done() : fail(); } catch (_) { fail(); } }); return; } document.execCommand('copy') ? done() : fail(); } catch (_) { fail(); }
+  };
+  const load1 = () => {
+    const t = ta.value.trim(); if (!t) return say('Incolla qui il testo di un salvataggio', false);
+    if (importSave(t)) close(); else say('Salvataggio non valido: non è cambiato niente', false);
+  };
+  panel.appendChild(el('div', 'font-size:22px;font-weight:bold;color:#f2c230;margin-bottom:6px;', 'Salvataggio'));
+  panel.appendChild(el('div', 'font-size:15px;margin-bottom:10px;line-height:1.35;', live ? 'Il testo qui sotto è la tua partita. Copialo per tenerne una copia, oppure incolla un salvataggio e premi Carica.' : (mainText ? 'Il testo qui sotto è la partita salvata. Copialo per tenerne una copia, oppure incolla un altro salvataggio e premi Carica.' : 'Non c\'è ancora una partita salvata. Incolla qui un salvataggio e premi Carica.')));
+  panel.appendChild(ta); panel.appendChild(msg);
+  const row = el('div', 'margin-top:4px;');
+  const b1 = el('button', btnCss, 'Copia'); b1.onclick = copy; row.appendChild(b1);
+  const b2 = el('button', btnCss.replace('#f2c230', '#7ef0a0'), 'Carica'); b2.onclick = load1; row.appendChild(b2);
+  if (bad && !live) { const b3 = el('button', btnCss.replace('#f2c230', '#e6e1d3'), 'Mostra la copia illeggibile'); b3.onclick = () => { ta.value = bad; say('Questa è la copia che il gioco non riesce a leggere: conservala se vuoi farla controllare', true); }; row.appendChild(b3); }
+  const b4 = el('button', btnCss.replace('#f2c230', '#e6e1d3'), 'Chiudi'); b4.onclick = close; row.appendChild(b4);
+  panel.appendChild(row); wrap.appendChild(panel); document.body.appendChild(wrap);
+  ta.focus();
+}
+function importSave(text) { // from the save box: the pasted text becomes the game when it loads, otherwise nothing changes
+  const live = scene === 'pause'; if (live) save();
+  const cur = storeGet(SAVE_KEY);
+  if (loadRaw(text)) { if (cur) storeSet(SAVE_KEY + '_prev', cur); storeSet(SAVE_KEY, text); if (!live) startAudio(); scene = 'play'; toast('Salvataggio caricato', '#7ef0a0'); return true; }
+  if (cur) loadRaw(cur); else reset();
+  return false;
 }
 function wipeSave() { try { localStorage.removeItem(SAVE_KEY); } catch (_) { /* nothing to wipe */ } }
 
@@ -2108,7 +2198,7 @@ function unlocksAt(L) {
   const a = [];
   ORDER.forEach(t => { if (mcfg('unlock', t) === L) a.push(MACH[t].name); });
   for (let st = 1; st <= 4; st++) if (tune['shed' + st + 'Lvl'] === L) a.push(`nuova sede ${shedSize(st).join('×')}`);
-  TOOLS.forEach(tl => { for (let l = 1; l < tune.toolMax; l++) if (toolReq(tl, l) === L) a.push(`${tl.name} liv. ${l + 1}`); });
+  TOOLS.forEach(tl => { for (let l = 1; l < toolTop(); l++) if (toolReq(tl, l) === L) a.push(`${tl.name} liv. ${l + 1}`); });
   if (L === tune.techLvl) a.push('il lavoro di Tecnico (Squadra)');
   for (let k = 0; k < PZ_MAX; k++) if (L === pzLvl(k)) a.push(`la sezione ${k + 1} della centrale (cantiere accanto all'ufficio)`);
   return a;
@@ -2253,7 +2343,7 @@ function demolish(c, r, o) {
 }
 function upgradeTool(tl) {
   const l = state.tools[tl.key];
-  if (l >= tune.toolMax) return;
+  if (l >= toolTop()) return;
   if (state.level < toolReq(tl, l)) return toast(`Serve il livello ${toolReq(tl, l)}`, '#ffb35b');
   if (state.coins < toolCost(l)) return toast('Monete insufficienti', '#ffb35b');
   state.coins -= toolCost(l); state.tools[tl.key]++; sfx.ding();
@@ -2346,15 +2436,15 @@ function netExtend(c, r) { // one cell: back along the cable, or forward to a fr
   const mg = state.mg; if (mg.linked) return false;
   const path = mg.path, head = path[path.length - 1];
   const idx = path.findIndex(p => p[0] === c && p[1] === r);
-  if (idx >= 0) { if (idx < path.length - 1) { path.length = idx + 1; sfx.cable(); return true; } return false; }
+  if (idx >= 0) { if (idx < path.length - 1) { path.length = idx + 1; mg.bumped = null; sfx.cable(); return true; } return false; }
   if (Math.abs(head[0] - c) + Math.abs(head[1] - r) !== 1) return false;
   if (c < 0 || r < 0 || c >= mg.gc || r >= mg.gr) return false;
-  if (mg.grid[r][c]) { // bumping an obstacle costs a little, once per obstacle touched
-    const k = c + ',' + r;
-    if (mg.lastBad !== k) { mg.lastBad = k; mg.pen += tune.mgPenalty * 0.25; mg.flash = 0.25; sfx.wrong(); }
+  if (mg.grid[r][c]) { // bumping an obstacle costs a little, once per obstacle for as long as the cable head stays where it is
+    const k = c + ',' + r, seen = mg.bumped || (mg.bumped = new Set());
+    if (!seen.has(k)) { seen.add(k); mg.pen += tune.mgPenalty * 0.25; mg.flash = 0.25; sfx.wrong(); }
     return false;
   }
-  mg.lastBad = null; path.push([c, r]); sfx.cable();
+  mg.bumped = null; path.push([c, r]); sfx.cable();
   if (c === mg.end[0] && r === mg.end[1]) mg.linked = true;
   return true;
 }
@@ -2386,6 +2476,7 @@ function finishPhase() {
   sfx.ding(); events.push({ type: 'phase', phase: mg.phase, pct }); save();
 }
 function afterResult() {
+  if (!state.mg || state.mg.step !== 'result') return; // a second tap of the same button, or one that arrives after the window closed, does nothing
   if (state.mg.bug) { const b = state.mg.b; state.mg = null; return showBanner('Rete ripulita!', `${b.name}: le macchine in rete rendono di nuovo di più`, '#5bc7ff'); }
   const mg = state.mg, m = mg.m;
   if (mg.repair) { state.mg = null; return toast(`${MACH[m.type].name} riparata: torna al lavoro`, '#7ef0a0'); }
@@ -2772,15 +2863,15 @@ function updateMinigame(dt) {
   }
 }
 function tapBolt(i) {
-  const mg = state.mg, b = mg.bolts[i];
-  if (b.turns >= mg.need) return;
+  const mg = state.mg; if (!mg || mg.step !== 'play' || !mg.bolts) return;
+  const b = mg.bolts[i]; if (!b || b.turns >= mg.need) return;
   if (i !== mg.next) { mg.pen += tune.mgPenalty; mg.flash = 0.3; mg.wrong = i; sfx.wrong(); return; }
   b.turns++; b.spin = 1; b.ang += Math.PI / 3;
   if (b.turns >= mg.need) { mg.next++; sfx.boltDone(); if (mg.next >= mg.bolts.length) finishPhase(); }
   else sfx.bolt();
 }
 function crimp() {
-  const mg = state.mg; if (!mg.linked) return;
+  const mg = state.mg; if (!mg || mg.step !== 'play' || !mg.linked) return;
   mg.crimpLeft--; sfx.crimp(); mg.crimpAnim = 1;
   if (mg.crimpLeft <= 0) finishPhase();
 }
@@ -3397,12 +3488,12 @@ function drawTools(t) {
   button('◀ Abilità', P.x + 20, P.y + 66, 140, 38, () => { openPanel('skills'); sfx.click(); }, { size: 14, name: 'toSkills' });
   text('Attrezzi migliori = minigiochi più veloci = percentuali più alte', P.x + P.w / 2, P.y + 90, 16, '#cfd6dd');
   TOOLS.forEach((tl, i) => {
-    const x = P.x + 30, y = P.y + 120 + i * 128, l = state.tools[tl.key], max = l >= tune.toolMax;
+    const x = P.x + 30, y = P.y + 120 + i * 128, l = state.tools[tl.key], max = l >= toolTop();
     rrect(x, y, P.w - 60, 114, 14, HT().card, '#f2c230', 2);
     rrect(x + 14, y + 14, 86, 86, 12, '#3a2416'); toolIcon(tl.key, x + 57, y + 57, 1.7);
     text(tl.name, x + 120, y + 30, 21, '#fff', 'left');
     text(`Minigioco: ${PHASES[tl.phase]}`, x + 120, y + 56, 15, '#b9c4ce', 'left');
-    for (let k = 0; k < tune.toolMax; k++) rrect(x + 120 + k * 34, y + 76, 28, 14, 5, k < l ? '#f2c230' : '#1b2229', '#59626b', 1);
+    for (let k = 0; k < toolTop(); k++) rrect(x + 120 + k * 34, y + 76, 28, 14, 5, k < l ? '#f2c230' : '#1b2229', '#59626b', 1);
     text(`Ora: ${tl.eff(l)}`, x + 270, y + 84, 14, '#7ef0a0', 'left');
     if (max) text('Al massimo', x + P.w - 160, y + 57, 20, '#7ef0a0');
     else {
@@ -5370,7 +5461,10 @@ function updateTrucks(b, dt) { // along the road, back into the unloading yard, 
   b.trucks = b.trucks.filter(k => k.r < out);
 }
 function drawTruck(k, t) { // a small lorry; local u runs to the cab, v across. Facing r on the road, facing c (cab to the road) in the yard
-  const Ln = F._lane || { r0: -3, r1: canonA(F).r1 + 3 }, fade = Math.max(0, Math.min(1, (k.r - Ln.r0) / 1.5, (Ln.r1 - k.r) / 1.5)); // they come and go at the ends of the lane, never out over water if (fade <= 0) return; ctx.save(); ctx.globalAlpha = fade;
+  const Ln = F._lane || { r0: -3, r1: canonA(F).r1 + 3 }, fade = Math.max(0, Math.min(1, (k.r - Ln.r0) / 1.5, (Ln.r1 - k.r) / 1.5));
+  /* they come and go at the ends of the lane, never out over water */
+  if (fade <= 0) return;
+  ctx.save(); ctx.globalAlpha = fade;
   drawTruckBody(F.swap ? { ...k, c: k.r, r: k.c, face: k.face === 'r' ? 'c' : 'r', canon: k } : k, t); ctx.restore();
 }
 function drawTruckBody(k, t) {
@@ -6091,6 +6185,7 @@ const scenes = {
       const sv = hasSave();
       button(sv ? 'Continua' : 'Gioca', W / 2 - 150, 300, 300, 74, () => startGame(true), { size: 30, color: '#7ef0a0', name: 'play' });
       if (sv) button(confirmNew ? 'Sicuro? Tocca ancora' : 'Nuova partita (N)', W / 2 - 130, 388, 260, 50, () => startGame(false), { size: 18, color: '#ffffff', name: 'new' });
+      button('Salvataggio', 20, H - 70, 200, 50, openSaveBox, { size: 15, color: '#e6e1d3', name: 'saveBox' });
       button('Partita di prova: tutto sbloccato', W - 330, H - 70, 310, 50, startSandbox, { size: 15, color: '#5bc7ff', name: 'sandbox' }); // its own save: the real game is not touched
       text(sv ? 'Invio: continua' : 'Invio o tocca per iniziare', W / 2, 708, 15, '#e8dcc0');
     },
@@ -6173,7 +6268,8 @@ const scenes = {
       button('Riprendi (P)', W / 2 - 150, 340, 300, 66, () => { scene = 'play'; }, { size: 24, name: 'resume' });
       button('Menu principale', W / 2 - 150, 424, 300, 54, () => { save(); state.panel = null; state.mg = null; SAVE_KEY = MAIN_KEY; scene = 'title'; confirmNew = 0; } /* the title then offers your real game, or the trial */, { size: 18, color: '#e6e1d3', name: 'mainMenu' });
       button(confirmNew ? 'Sicuro? Tocca ancora' : 'Ricomincia da zero (N)', W / 2 - 150, 494, 300, 54, newGameFromPause, { size: 18, color: '#ff8a7a', name: 'restart' });
-      text(muted ? 'Audio: spento (M)' : 'Audio: acceso (M)', W / 2, 566, 16, '#cfd6dd');
+      button('Salvataggio: copia o carica', W / 2 - 150, 560, 300, 44, openSaveBox, { size: 16, color: '#bfe3ff', name: 'saveBox' });
+      text(muted ? 'Audio: spento (M)' : 'Audio: acceso (M)', W / 2, 640, 16, '#cfd6dd');
     },
   },
 };
@@ -6185,7 +6281,7 @@ function startSandbox() { // a trial game with everything: top level, all five s
   SAVE_KEY = TEST_KEY; reset();
   state.level = tune.maxLevel; state.xp = levelXp(tune.maxLevel); crewSync();
   state.coins = 5000000; state.tokens = 10; state.goal = GOALS.length; state.welcome = 0; state.entered = true;
-  for (const k of Object.keys(state.tools)) state.tools[k] = tune.toolMax;
+  for (const k of Object.keys(state.tools)) state.tools[k] = toolTop();
   state.perks = {}; for (const n of perkNodes()) if (!n.root) state.perks[n.id] = true;
   for (let st = 1; st <= 4; st++) { const [C, R] = shedSize(st), keep = F, b = newBuilding(rectCells(0, 0, C, R)); F = keep; b.stage = st; b.name = TIERS[st].short; b.grown = true; b.wh = { bars: 0, orders: [], auto: true }; layoutZones(b); }
   for (const b of state.buildings) { const st = whStock(b), cap = whCap(b); st.acc = Math.round(cap * 0.4); st.all = Math.round(cap * 0.2); st.ott = Math.round(cap * 0.15); st.inx = Math.round(cap * 0.15); st.tit = cap - st.acc - st.all - st.ott - st.inx; }
@@ -6226,7 +6322,7 @@ function hitButtons(x, y) { // the top button under the finger; on a phone a sma
 function step() {
   if (pressed('KeyM')) { setMuted(!muted); hit.delete('KeyM'); }
   if (taps.length) drawFrame(); // buttons are laid out by drawing: make sure they match this state
-  scenes[scene].update(STEP); hit.clear();
+  try { scenes[scene].update(STEP); } finally { hit.clear(); } // a key pressed in a step that failed must not fire again in every step after it
 }
 let last, acc = 0, ALPHA = 1;
 function tick() {
@@ -6245,8 +6341,13 @@ function adaptRes() { // a slow device draws fewer pixels (a little softer, much
   if (FT.avg > 1 / tune.resLowFps && RES > tune.resMin) { RES = Math.max(tune.resMin, RES * 0.8); FT.at = now; fit(); }
   else if (FT.avg < 1 / tune.resHighFps && RES < 1) { RES = Math.min(1, RES * 1.15); FT.at = now; fit(); }
 }
-function frame() { tick(); adaptRes(); requestAnimationFrame(frame); }
-function timer() { if (document.visibilityState === 'visible' && clock.now() - last > 0.1) tick(); }
+let LOOP_ERRORS = 0;
+function loopError(e) { /* the game goes on after a failed frame: the error is still reported (a check sees it as a page error), but only the first twenty */
+  acc = 0; // a step that failed must not leave time owing
+  if (LOOP_ERRORS++ < 20) setTimeout(() => { throw e; });
+}
+function frame() { requestAnimationFrame(frame); try { tick(); adaptRes(); } catch (e) { loopError(e); } }
+function timer() { if (document.visibilityState === 'visible' && clock.now() - last > 0.1) { try { tick(); } catch (e) { loopError(e); } } }
 
 // ---- What a check can read and drive (?manual=1 stops the loop; players never see it) ----
 window.game = {
@@ -6261,6 +6362,9 @@ window.game = {
     if (draw) { ALPHA = alpha; drawFrame(); }
   },
 };
+
+addEventListener('pagehide', saveOnHide);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveOnHide(); }); // a phone can end the app while it is in the background: save when it leaves the screen
 
 reset();
 scene = params.get('scene') || 'title';

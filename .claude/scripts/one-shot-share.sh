@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # one-shot-share.sh — make a one-shot's shared build: prototypes/<name>/dist/, the game as a
 # player gets it. The tweak panel (tune.js, when the game has one) and the working files (bot.js,
-# brief.md, feel-log.md, REPORT.md, evidence/, dotfiles) are left out, and index.html's tune.js
+# brief.md, feel-log.md, REPORT.md, evidence/, tests/, dotfiles) are left out, and index.html's tune.js
 # tag is taken out.
 #
 # /prototype runs it when the person asks to share or export a game. Everything else in the
@@ -56,7 +56,7 @@ printf 'dist\t%s\n' "$SHOW/dist"
 while IFS= read -r n; do
   case "$n" in
     ""|dist) ;;
-    tune.js|bot.js|brief.md|feel-log.md|REPORT.md|evidence|.*) printf 'left_out\t%s\n' "$n" ;;
+    tune.js|bot.js|brief.md|feel-log.md|REPORT.md|evidence|tests|.*) printf 'left_out\t%s\n' "$n" ;;
     *) cp -R "$DIR/$n" "$OUT/" || { echo "one-shot-share: cannot copy $n" >&2; exit 1; } ;;
   esac
 done <<EOF

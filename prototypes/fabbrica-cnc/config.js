@@ -141,7 +141,7 @@ window.CONFIG = {
   needleSlowPerLvl: { value: 0.15, min: 0, max: 0.3, step: 0.01 }, // rallentamento per livello
 
   // ---- Attrezzi ----
-  toolMax: { value: 4, min: 2, max: 6, step: 1 },
+  toolMax: { value: 4, min: 2, max: 4, step: 1 }, /* the top tool level: there are prices (toolCost2..4) for levels up to 4 */
   toolCost2: { value: 400, min: 0, max: 20000, step: 50 },
   toolCost3: { value: 1500, min: 0, max: 50000, step: 50 },
   toolCost4: { value: 5000, min: 0, max: 90000, step: 100 },

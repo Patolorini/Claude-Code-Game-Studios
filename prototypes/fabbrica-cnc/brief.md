@@ -152,6 +152,7 @@ After play: per non buggare l'animazione di lavoro, quando l'operatore ha finito
 After play: cambiare solo il colore dei capelli agli operatori per renderli un po' diversi tra loro, senza rifare le animazioni di camminata e lavorazione e senza spendere crediti SpriteCook
 After play: cambiare il colore dei capelli anche agli altri lavoratori (magazzinieri, tecnici, informatici e impiegati, anche seduti alla scrivania), sempre senza nuove animazioni e senza crediti SpriteCook
 After play: aggiungere un piccolo tutorial sui minigiochi da vedere all'inizio, e un tasto in alto a destra per riguardarlo prima di iniziare un minigioco
+After play: dalla review di codice e meccaniche, correggere i quattro gruppi più urgenti: salvataggi sicuri (controllo dei campi, copia precedente, salvataggio quando l'app va in secondo piano, copia e carica il salvataggio), il camion con il commento a metà riga, la penalità del cavo e le protezioni contro gli arresti anomali
 
 **Pitch:** Costruisci la tua fabbrica CNC pezzo per pezzo: monti le macchine, le cabli in rete, le configuri con tre minigiochi, poi le metti in fila nell'ordine giusto per sfornare i pezzi che rendono di più.
 
