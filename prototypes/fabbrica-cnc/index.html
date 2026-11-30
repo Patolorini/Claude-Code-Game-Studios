@@ -78,10 +78,17 @@ function lockLandscape() { /* a phone game is played sideways: the app asks the 
 lockLandscape(); addEventListener('pointerdown', lockLandscape, { once: true });
 function clear(c) { ctx.fillStyle = c; ctx.fillRect(0, 0, W, H); }
 function phoneSize(size) { return SMALL() && size < tune.phoneMinText ? Math.min(tune.phoneMinText, size * tune.phoneTextGrow) : size; } // on a phone small text grows
-function textFit(s, x, y, maxW, size, c, align = 'center', weight = 'bold') { // a label that must fit a width: the size shrinks a little (never under 9) until it does
-  let k = size; ctx.font = `${weight} ${k}px ${FONT}`; while (k > 9 && ctx.measureText(s).width > maxW) { k--; ctx.font = `${weight} ${k}px ${FONT}`; }
-  text(s, x, y, k, c, align, weight);
+function textWidth(s, size, weight = 'bold') { // how wide text() draws this string (on a phone small text grows a little, never past tune.phoneTextRoom times its own width)
+  ctx.font = `${weight} ${size}px ${FONT}`; const w0 = ctx.measureText(s).width, big = phoneSize(size); if (big === size) return w0;
+  ctx.font = `${weight} ${big}px ${FONT}`; return Math.min(ctx.measureText(s).width, w0 * tune.phoneTextRoom);
 }
+function scrollText(s, x, y, boxW, size, c, align = 'center', weight = 'bold') { // a label that must stay in its box: if it is longer, it slides to and fro inside the box (a pause at each end), never shortened or shrunk
+  const wd = textWidth(s, size, weight); if (wd <= boxW) return text(s, x, y, size, c, align, weight);
+  const over = wd - boxW, speed = 42, rest = 1.1, dur = over / speed, per = 2 * (dur + rest), u = (performance.now() / 1000 + (s.length * 0.37) % 2) % per;
+  const k = u < rest ? 0 : u < rest + dur ? (u - rest) / dur : u < 2 * rest + dur ? 1 : 1 - (u - 2 * rest - dur) / dur, left = align === 'center' ? x - boxW / 2 : align === 'right' ? x - boxW : x;
+  ctx.save(); ctx.beginPath(); ctx.rect(left, y - size * 1.3, boxW, size * 2.6); ctx.clip(); text(s, left - over * k, y, size, c, 'left', weight); ctx.restore();
+}
+function textFit(s, x, y, maxW, size, c, align = 'center', weight = 'bold') { scrollText(s, x, y, maxW, size, c, align, weight); } // (it used to shrink the letters: now it scrolls)
 function text(s, x, y, size, c, align = 'center', weight = 'bold') {
   ctx.fillStyle = c; ctx.textAlign = align; ctx.textBaseline = 'middle';
   const big = phoneSize(size);
@@ -127,12 +134,11 @@ const TEX = new Map([ // texture painted inside a themed box, by fill colour
   ...texOf(4).map(f => [f, (x, y, w, h) => { ctx.strokeStyle = 'rgba(224,184,74,0.45)'; ctx.lineWidth = 1; ctx.strokeRect(x + 4.5, y + 4.5, w - 9, h - 9); }]),
 ]);
 const WOODS = new Set(['#4a2f1d', '#5c3b25', '#6b4527', '#3a2416', 'rgba(60,38,24,0.92)', 'rgba(58,36,22,0.92)', 'rgba(58,36,22,0.94)', 'rgba(58,36,22,0.88)', 'rgba(58,36,22,0.9)']);
-function wrapText(s, x, y, maxW, size, c, lineH, align = 'left') {
-  ctx.font = `bold ${size}px ${FONT}`;
+function wrapText(s, x, y, maxW, size, c, lineH, align = 'left') { // lines are cut by the width text() really draws them at (on a phone small text grows)
   const words = s.split(' '); let line = '', yy = y;
   for (const w of words) {
     const t = line ? line + ' ' + w : w;
-    if (ctx.measureText(t).width > maxW && line) { text(line, x, yy, size, c, align); line = w; yy += lineH; }
+    if (textWidth(t, size) > maxW && line) { text(line, x, yy, size, c, align); line = w; yy += lineH; }
     else line = t;
   }
   if (line) text(line, x, yy, size, c, align);
@@ -909,7 +915,7 @@ function legGap(im) { // the column (0..1 across the sprite) of the gap between 
   } catch (e) { /* a tainted canvas (opened from disk): keep the middle */ }
   return im._gap;
 }
-const PX_FILES = ["back_build0.png", "back_build1.png", "back_car0.png", "back_car1.png", "back_car2.png", "back_clerk0.png", "back_clerk1.png", "back_it0.png", "back_it1.png", "back_loco.png", "back_mag0.png", "back_mag1.png", "back_noah0.png", "back_op0.png", "back_op1.png", "back_tech0.png", "back_tech1.png", "back_van.png", "bar_acc.png", "bar_all.png", "bar_inx.png", "bar_ott.png", "bar_tit.png", "barn.png", "bench.png", "boxcar.png", "brick.png", "bridge.png", "build0.png", "build1.png", "build2.png", "build3.png", "car0.png", "car1.png", "car2.png", "carry_mag0.png", "carry_mag1.png", "carryb_mag0.png", "carryb_mag1.png", "cheer_op0.png", "cheer_op1.png", "church.png", "clerk0.png", "clerk1.png", "clerk2.png", "clerk3.png", "containers.png", "crane.png", "desk.png", "desk_free.png", "desk_sit0.png", "desk_sit1.png", "flatcar.png", "flats0.png", "flats1.png", "flats2.png", "flats3.png", "flowerbush.png", "forklift.png", "fountain.png", "gantry.png", "hA0.png", "hA1.png", "hA2.png", "hA3.png", "hB0.png", "hB1.png", "hB2.png", "hB3.png", "hall.png", "hedge.png", "it0.png", "it1.png", "it2.png", "it3.png", "lift_mag0.png", "lift_mag1.png", "loco.png", "lot.png", "lvlx.png", "mag0.png", "mag1.png", "mag2.png", "mag3.png", "market.png", "meadow0.png", "meadow1.png", "menu_factory.jpg", "menu_town.jpg", "noah0.png", "noah1.png", "office.png", "op0.png", "op1.png", "op2.png", "op3.png", "part_T.png", "part_TD.png", "part_TF.png", "part_TFD.png", "part_TFDX.png", "part_TFL.png", "part_TFLD.png", "part_TFX.png", "part_TL.png", "part_TLD.png", "part_TLF.png", "part_TLFD.png", "part_TLFDX.png", "part_TLX.png", "part_TX.png", "pil0.png", "pil1.png", "pil2.png", "plant.png", "power.png", "pz_build.png", "pz_empty.png", "pz_next.png", "rack1.png", "rack2.png", "rack3.png", "sawtooth.png", "sawtooth2.png", "school.png", "scrap_D.png", "scrap_F.png", "scrap_L.png", "scrap_X.png", "shed.png", "shelf0.png", "shelf1.png", "shelf2.png", "silos.png", "sit0.png", "sit1.png", "sit2.png", "sit3.png", "site0.png", "site1.png", "site2.png", "site3.png", "site4.png", "stadium.png", "staffroom.png", "station.png", "substation.png", "t_asphalt.png", "t_cobble.png", "t_concrete.png", "t_dirt.png", "t_grass.png", "t_lavender.png", "t_pave.png", "t_plough.png", "t_veg.png", "t_water.png", "t_wheat.png", "tech0.png", "tech1.png", "tech2.png", "tech3.png", "tower.png", "tree.png", "tunnel.png", "van.png", "walk_build0.png", "walk_build1.png", "walk_clerk0.png", "walk_clerk1.png", "walk_it0.png", "walk_it1.png", "walk_mag0.png", "walk_mag1.png", "walk_noah0.png", "walk_op0.png", "walk_op1.png", "walk_tech0.png", "walk_tech1.png", "walkb_build0.png", "walkb_build1.png", "walkb_clerk0.png", "walkb_clerk1.png", "walkb_it0.png", "walkb_it1.png", "walkb_mag0.png", "walkb_mag1.png", "walkb_noah0.png", "walkb_op0.png", "walkb_op1.png", "walkb_tech0.png", "walkb_tech1.png", "work_op0.png", "work_op1.png", "workb_op0.png", "workb_op1.png", "worker.png", "works.png", "works2.png", "workshop.png", "worksite.png"]; // every picture in assets/px, asked for while the menu is up so the game never shows a half-loaded world
+const PX_FILES = ["back_build0.png", "back_build1.png", "back_car0.png", "back_car1.png", "back_car2.png", "back_clerk0.png", "back_clerk1.png", "back_it0.png", "back_it1.png", "back_loco.png", "back_mag0.png", "back_mag1.png", "back_noah0.png", "back_op0.png", "back_op1.png", "back_tech0.png", "back_tech1.png", "back_van.png", "bar_acc.png", "bar_all.png", "bar_inx.png", "bar_ott.png", "bar_tit.png", "barn.png", "bench.png", "boxcar.png", "brick.png", "bridge.png", "build0.png", "build1.png", "build2.png", "build3.png", "car0.png", "car1.png", "car2.png", "carry_mag0.png", "carry_mag1.png", "carryb_mag0.png", "carryb_mag1.png", "cheer_op0.png", "cheer_op1.png", "church.png", "clerk0.png", "clerk1.png", "clerk2.png", "clerk3.png", "containers.png", "crane.png", "desk.png", "desk_free.png", "desk_sit0.png", "desk_sit1.png", "flatcar.png", "flats0.png", "flats1.png", "flats2.png", "flats3.png", "flowerbush.png", "forklift.png", "fountain.png", "gantry.png", "hA0.png", "hA1.png", "hA2.png", "hA3.png", "hB0.png", "hB1.png", "hB2.png", "hB3.png", "hall.png", "hedge.png", "it0.png", "it1.png", "it2.png", "it3.png", "lift_mag0.png", "lift_mag1.png", "loco.png", "lot.png", "lvlx.png", "mag0.png", "mag1.png", "mag2.png", "mag3.png", "market.png", "meadow0.png", "meadow1.png", "menu_factory.jpg", "menu_town.jpg", "noah0.png", "noah1.png", "office.png", "op0.png", "op1.png", "op2.png", "op3.png", "part_T.png", "part_TD.png", "part_TF.png", "part_TFD.png", "part_TFDX.png", "part_TFL.png", "part_TFLD.png", "part_TFX.png", "part_TL.png", "part_TLD.png", "part_TLF.png", "part_TLFD.png", "part_TLFDX.png", "part_TLX.png", "part_TX.png", "pil0.png", "pil1.png", "pil2.png", "plant.png", "power.png", "pz_build.png", "pz_empty.png", "pz_next.png", "rack1.png", "rack2.png", "rack3.png", "rack1r.png", "rack2r.png", "rack3r.png", "sawtooth.png", "sawtooth2.png", "school.png", "scrap_D.png", "scrap_F.png", "scrap_L.png", "scrap_X.png", "shed.png", "shelf0.png", "shelf1.png", "shelf2.png", "silos.png", "sit0.png", "sit1.png", "sit2.png", "sit3.png", "site0.png", "site1.png", "site2.png", "site3.png", "site4.png", "stadium.png", "staffroom.png", "station.png", "substation.png", "t_asphalt.png", "t_cobble.png", "t_concrete.png", "t_dirt.png", "t_grass.png", "t_lavender.png", "t_pave.png", "t_plough.png", "t_veg.png", "t_water.png", "t_wheat.png", "tech0.png", "tech1.png", "tech2.png", "tech3.png", "tower.png", "tree.png", "tunnel.png", "van.png", "walk_build0.png", "walk_build1.png", "walk_clerk0.png", "walk_clerk1.png", "walk_it0.png", "walk_it1.png", "walk_mag0.png", "walk_mag1.png", "walk_noah0.png", "walk_op0.png", "walk_op1.png", "walk_tech0.png", "walk_tech1.png", "walkb_build0.png", "walkb_build1.png", "walkb_clerk0.png", "walkb_clerk1.png", "walkb_it0.png", "walkb_it1.png", "walkb_mag0.png", "walkb_mag1.png", "walkb_noah0.png", "walkb_op0.png", "walkb_op1.png", "walkb_tech0.png", "walkb_tech1.png", "work_op0.png", "work_op1.png", "workb_op0.png", "workb_op1.png", "worker.png", "works.png", "works2.png", "workshop.png", "worksite.png"]; // every picture in assets/px, asked for while the menu is up so the game never shows a half-loaded world
 function preloadPx() { // the two menu pictures and Noah first, alone, so the menu shows at once; then every other picture, while the player reads the menu
   const menu = ['menu_town.jpg', 'menu_factory.jpg', 'noah0.png', 'noah1.png'], rest = () => { for (const n of PX_FILES) hdImg(n); }, t0 = performance.now();
   if (!hdOn()) return rest(); menu.forEach(hdImg);
@@ -965,6 +971,39 @@ function hairPic(im, name, v) { // a worker's picture (still, walk, work, lift o
   } catch (e) { cv = null; }
   HAIR_TINT.set(key, cv); return cv || im;
 }
+// Work poses for the people who have no work pictures (technician, IT): the standing picture is cut in legs, body and head, so at the job the body leans in, breathes and works in bursts, and the head looks at the job, nods and glances around. Nothing is drawn by hand: the same picture, moved in parts.
+const ACT_CUT = { neck: 0.2, hip: 0.54 }; // where the head ends and the hips start, as a share of the picture's height
+const ACT_STYLE = { // lean: how far they bend to the job (rad); bursts: the work in short bursts (tools, keys); head: how far the head dips and turns
+  tech: { lean: 0.1, shake: 2.2, cadence: 5.6, burst: [0.9, 1.5, 1.1], head: 0.16 }, // look, work, glance (s)
+  it: { lean: 0.07, shake: 1.4, cadence: 8, burst: [0.5, 2.4, 1.0], head: 0.14 },
+};
+const actEase = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
+function actPhase(act) { // what the person is doing now: how bent to the job (k), the work moving the body (w), the head up or down (hd, -1..1) and its turn (tn)
+  const S = ACT_STYLE[act.kind] || ACT_STYLE.tech, t = act.t || 0, [a, b, c] = S.burst, cyc = a + b + c, u = (t + (act.seed || 0) * 1.7) % cyc;
+  const k = (act.on === false ? 0 : 1) * actEase(t / 0.6) * actEase(((act.dur || 99) - t) / 0.7); // settles in at the job, straightens up before leaving
+  const wk = u >= a && u < a + b ? actEase((u - a) / 0.2) * actEase((a + b - u) / 0.25) : 0; // the work burst
+  const glance = u >= a + b ? Math.sin((u - a - b) / c * Math.PI) : 0; // the look up and aside
+  const look = u < a ? Math.sin(u / a * Math.PI) : 0; // the careful look at the job before starting
+  return { S, k, wk, hd: (0.5 + 0.5 * look + 0.5 * wk) * k - glance * 0.9 * k, tn: glance * k, glance };
+}
+function drawActPose(im, b, sc, flip, back, act, now) { // the picture b = [left, top, right, bottom, centre] drawn at the scale sc, feet on (0, 0), in the pose of act
+  const P = actPhase(act), S = P.S, H = im.naturalHeight, W = im.naturalWidth, bot = b[3], cx = b[4], hip = Math.round(H * ACT_CUT.hip), neck = Math.round(H * ACT_CUT.neck), ov = 2;
+  const breath = Math.sin(now * 2.3 + (act.seed || 0)), jig = Math.sin(now * S.cadence * 2 * Math.PI + (act.seed || 0) * 3) * P.wk;
+  const dir = back ? 1 : -1; // forward is the way they face: left in the front pictures, right in the back ones
+  const lean = dir * S.lean * (act.lean ?? 1) * P.k * (1 + 0.25 * P.wk), shear = jig * S.shake * 0.01 * (act.kind === 'it' ? 0.5 : 1);
+  const X = ix => (ix - cx) * sc, Y = iy => (iy - bot) * sc;
+  ctx.save(); if (flip) ctx.scale(-1, 1); ctx.imageSmoothingEnabled = Math.abs(ctx.getTransform().a) * sc < 1;
+  ctx.drawImage(im, 0, hip, W, bot - hip, X(0), Y(hip), W * sc, (bot - hip) * sc); // legs stay planted
+  ctx.save(); ctx.translate(0, Y(hip) + 0.5 * breath * sc * 0.6); ctx.rotate(lean + shear * 0.4); ctx.transform(1, 0, dir * Math.abs(jig) * S.shake * 0.012 + shear * 0.15, 1 + breath * 0.004 - P.k * 0.012, 0, 0); // the body turns about the hips, breathes and gets a little shorter as it bends
+  ctx.drawImage(im, 0, neck - ov, W, hip - neck + ov + 1, X(0), (neck - ov - hip) * sc, W * sc, (hip - neck + ov + 1) * sc);
+  const ny = (neck - hip) * sc; ctx.translate(0, ny); ctx.rotate(dir * S.head * P.hd * 0.6 + dir * P.tn * 0.18); ctx.translate(0, -ny + P.hd * S.head * 3 * sc * 0.2); // the head turns about the neck: down to the job, up and aside when it glances
+  ctx.drawImage(im, 0, 0, W, neck + ov, X(0), (0 - hip) * sc, W * sc, (neck + ov) * sc);
+  ctx.restore(); ctx.restore();
+}
+function actOf(w, kind, seed) { // the work pose of a technician or IT person standing at their job: how long they have been there, how long they stay, and where they look
+  const g = w.tgt, here = w.c + w.r, back = g ? g.c + g.r + 1 < here : false, right = g ? g.c - g.r > w.c - w.r : w.dir > 0;
+  return { act: { kind, t: w.workT || 0, dur: w.dur || 99, seed: idSeed(String(seed)) % 7, on: !!g, lean: kind === 'it' && w.check === 'pc' ? 0.5 : 1 }, look: g ? { back, right } : undefined };
+}
 let PERSON_TOP = -50; // after drawPerson: how far above the feet the person drawn reaches (raised hands included), for a piece held overhead
 function drawPerson(role, seed, x, y, o = {}) { // one of the realistic people, standing on (x, y): o.flip faces right, o.moving/o.walkT walk, o.work sways, o.sit shows them from the waist up behind a desk; false when the sprite is not there
   const pre = PEOPLE[role]; if (!pre) return false; PERSON_TOP = -tune.hdWorkerH * (o.scale || 1);
@@ -976,7 +1015,7 @@ function drawPerson(role, seed, x, y, o = {}) { // one of the realistic people, 
   if (!o.sit && !o.fixed) { const dx = x - mem.x, dy = y - mem.y, d = Math.hypot(dx, dy); if (d > 0.05 && d < 40) { mem.dist = (mem.dist || 0) + d; mem.movedAt = now; } if (d > 0.25 && d < 40) { mem.vx = mem.vx * 0.5 + dx * 0.5; mem.vy = mem.vy * 0.5 + dy * 0.5; } mem.x = x; mem.y = y; } // how far they have walked (the legs follow the ground covered) and which way
   const vl = Math.hypot(mem.vx, mem.vy) || 1;
   if (mem.back === undefined) mem.back = mem.vy < 0; if (mem.right === undefined) mem.right = mem.vx > 0;
-  if (o.look) { mem.back = !!o.look.back; mem.right = !!o.look.right; } // turned on purpose: to a machine, to a workmate
+  if (o.look) { mem.back = !!o.look.back; mem.right = !!o.look.right; if (o.act) { mem.vx = mem.right ? 1 : -1; mem.vy = mem.back ? -1 : 1; } } // turned on purpose: to a machine, to a workmate
   if (mem.vy < -tune.walkTurnK * vl) mem.back = true; else if (mem.vy > tune.walkTurnK * vl) mem.back = false; // a clear change of heading turns them, a wobble does not
   if (mem.vx > tune.walkTurnK * vl) mem.right = true; else if (mem.vx < -tune.walkTurnK * vl) mem.right = false;
   const back = !o.sit && !o.fixed && mem.back && hdImg('back_' + pre + face + '.png'); // walking away from the camera: the back views
@@ -990,7 +1029,7 @@ function drawPerson(role, seed, x, y, o = {}) { // one of the realistic people, 
   let stripK = -1; if (!wk && o.strip && !o.sit) { const sn = o.strip + '_' + pre + face + '.png'; if (hdImg(sn)) { wkName = sn; wk = hairPic(hdImg(sn), sn, hv); stripK = Math.max(0, Math.min(7, o.stripK | 0)); } } // working at a machine, cheering, lifting: frames chosen by the caller
   const h = tune.hdWorkerH * (role === 'noah' ? 1.06 : 1) * (o.scale || 1);
   if (!o.sit) { ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.beginPath(); ctx.ellipse(x, y, 9, 4, 0, 0, Math.PI * 2); ctx.fill(); }
-  const ph = o.walkT || 0, legs = o.moving && tune.walkAnim, step = o.moving && !legs ? Math.abs(Math.sin(ph * 9)) * 2 : 0, tilt = o.moving && !legs ? Math.sin(ph * 9) * 0.05 : o.work ? Math.sin((o.t || 0) * 9) * 0.03 : 0;
+  const ph = o.walkT || 0, legs = o.moving && tune.walkAnim, step = o.moving && !legs ? Math.abs(Math.sin(ph * 9)) * 2 : 0, tilt = o.moving && !legs ? Math.sin(ph * 9) * 0.05 : o.work && !(o.act && tune.workPose) ? Math.sin((o.t || 0) * 9) * 0.03 : 0;
   ctx.save(); ctx.translate(x, y - step); ctx.rotate(tilt);
   if (o.sit) { ctx.beginPath(); ctx.rect(-40, -h - 4, 80, h * 0.6 + 4); ctx.clip(); ctx.translate(0, h * 0.38); }
   if (wk) { // the walk frames, one step of the strip for each bit of ground covered, each frame stood on its feet and centred on its upper body
@@ -1008,12 +1047,12 @@ function drawPerson(role, seed, x, y, o = {}) { // one of the realistic people, 
       drawHdSprite(im, 0, 0, h, !!o.flip); ctx.restore();
     }
     ctx.save(); ctx.beginPath(); ctx.rect(-w, -h - 4, 2 * w, h + 4 + hip + 1); ctx.clip(); ctx.translate(0, -Math.abs(Math.sin(ph * 9)) * 1.2); drawHdSprite(im, 0, 0, h, !!o.flip); ctx.restore(); // the body, a little up on each step
-  } else if (!o.sit && PERSON_BOX[(back ? 'back_' + pre + face : key) + '.png']) { const b = PERSON_BOX[(back ? 'back_' + pre + face : key) + '.png'], sc = h / (b[3] - b[1]); PERSON_TOP = -h; ctx.save(); if (o.flip) ctx.scale(-1, 1); ctx.imageSmoothingEnabled = Math.abs(ctx.getTransform().a) * sc < 1; ctx.drawImage(im, -b[4] * sc, -b[3] * sc, im.naturalWidth * sc, im.naturalHeight * sc); ctx.restore(); } // standing: feet on the ground, the same size and place as in the walk
+  } else if (!o.sit && PERSON_BOX[(back ? 'back_' + pre + face : key) + '.png']) { const b = PERSON_BOX[(back ? 'back_' + pre + face : key) + '.png'], sc = h / (b[3] - b[1]); PERSON_TOP = -h; if (o.act && tune.workPose && !walking) drawActPose(im, b, sc, !!o.flip, !!back, o.act, now / 1000); else { ctx.save(); if (o.flip) ctx.scale(-1, 1); ctx.imageSmoothingEnabled = Math.abs(ctx.getTransform().a) * sc < 1; ctx.drawImage(im, -b[4] * sc, -b[3] * sc, im.naturalWidth * sc, im.naturalHeight * sc); ctx.restore(); } } // standing: feet on the ground, the same size and place as in the walk
   else drawHdSprite(im, 0, 0, h, !!o.flip);
   ctx.restore(); return true;
 }
 // where each building sprite's front corner sits across its width (0..1): over a half, the art is longer along c; it is mirrored when the footprint runs the other way
-const PX_FOOT = { hA0: 0.48, hA1: 0.52, hA2: 0.52, hA3: 0.43, hB0: 0.73, hB1: 0.71, hB2: 0.72, hB3: 0.71, church: 0.42, hall: 0.69, school: 0.55, market: 0.62, shed: 0.38, brick: 0.31, silos: 0.67, tower: 0.49, containers: 0.49, workshop: 0.53, lot: 0.40, station: 0.56, site0: 0.49, site1: 0.45, site2: 0.57, site3: 0.46, site4: 0.40, car0: 0.43, car1: 0.32, car2: 0.44, van: 0.38, back_car0: 0.46, back_car1: 0.46, back_car2: 0.46, back_van: 0.43, office: 0.31, hedge: 0.49, shelf0: 0.28, shelf1: 0.28, shelf2: 0.28, forklift: 0.16, pil0: 0.50, pil1: 0.50, pil2: 0.51, desk: 0.69, rack1: 0.54, rack2: 0.51, rack3: 0.54, power: 0.42, lvlx: 0.49, meadow0: 0.64, meadow1: 0.59, flowerbush: 0.48, works: 0.25, works2: 0.24, sawtooth: 0.28, sawtooth2: 0.30, gantry: 0.35, flats0: 0.68, flats1: 0.60, flats2: 0.56, flats3: 0.60, staffroom: 0.59, pz_next: 0.50, pz_empty: 0.50, pz_build: 0.50, bridge: 0.66, fountain: 0.50, barn: 0.39, tunnel: 0.19, stadium: 0.59, loco: 0.80, back_loco: 0.80, boxcar: 0.75, flatcar: 0.77, crane: 0.26, worksite: 0.46, bench: 0.53, substation: 0.53, plant: 0.47, desk_free: 0.69, desk_sit0: 0.69, desk_sit1: 0.69 };
+const PX_FOOT = { hA0: 0.48, hA1: 0.52, hA2: 0.52, hA3: 0.43, hB0: 0.73, hB1: 0.71, hB2: 0.72, hB3: 0.71, church: 0.42, hall: 0.69, school: 0.55, market: 0.62, shed: 0.38, brick: 0.31, silos: 0.67, tower: 0.49, containers: 0.49, workshop: 0.53, lot: 0.40, station: 0.56, site0: 0.49, site1: 0.45, site2: 0.57, site3: 0.46, site4: 0.40, car0: 0.43, car1: 0.32, car2: 0.44, van: 0.38, back_car0: 0.46, back_car1: 0.46, back_car2: 0.46, back_van: 0.43, office: 0.31, hedge: 0.49, shelf0: 0.28, shelf1: 0.28, shelf2: 0.28, forklift: 0.16, pil0: 0.50, pil1: 0.50, pil2: 0.51, desk: 0.69, rack1: 0.54, rack1r: 0.55, rack2r: 0.50, rack3r: 0.47, rack2: 0.51, rack3: 0.54, power: 0.42, lvlx: 0.49, meadow0: 0.64, meadow1: 0.59, flowerbush: 0.48, works: 0.25, works2: 0.24, sawtooth: 0.28, sawtooth2: 0.30, gantry: 0.35, flats0: 0.68, flats1: 0.60, flats2: 0.56, flats3: 0.60, staffroom: 0.59, pz_next: 0.50, pz_empty: 0.50, pz_build: 0.50, bridge: 0.66, fountain: 0.50, barn: 0.39, tunnel: 0.19, stadium: 0.59, loco: 0.80, back_loco: 0.80, boxcar: 0.75, flatcar: 0.77, crane: 0.26, worksite: 0.46, bench: 0.53, substation: 0.53, plant: 0.47, desk_free: 0.69, desk_sit0: 0.69, desk_sit1: 0.69 };
 const PX_DIAM = { pz_next: [4, 104, 143.6, 182, 284, 104], pz_empty: [4, 95, 127.3, 163, 251, 94], pz_build: [4, 107, 148.7, 186, 294, 106], staffroom: [3, 153, 119, 206, 236, 157], dc: [4, 123, 280, 202, 377, 159], solar: [2, 100, 161, 164, 337, 120] }; // ground corners of a flat plot sprite: left, front, right (image pixels)
 function drawPlot(name, c, r, w = 1, h = 1, mirror = false) { // a sprite laid exactly on its footprint: its left, front and right ground corners pinned to the footprint's, so it follows the grid instead of leaning
   const im = hdImg(name + '.png'), D0 = PX_DIAM[name]; if (!im || !D0) return false;
@@ -1748,9 +1787,9 @@ function drawPC(col, row, t) { // a desk with a monitor showing the network, and
   box(c - 0.12, r - 0.04, c + 0.12, r + 0.04, 21, 23, '#3a4148');
   box(c - 0.14, r + 0.24, c + 0.14, r + 0.44, 8, 12, '#2c3540'); box(c - 0.14, r + 0.4, c + 0.14, r + 0.46, 12, 24, '#2c3540');
 }
-function drawRack(col, row, t, size = 2) {
+function drawRack(col, row, t, size = 2, dir = 0) { // dir 1: turned a quarter, the glass door faces the other way (its own pictures, rack1r to rack3r)
   const c = col + 0.5, r = row + 0.5, H = [0, 34, 60, 84][size], hw = [0, 0.22, 0.3, 0.36][size], rows = [0, 4, 8, 12][size];
-  if (drawBld('rack' + size, c - hw - 0.06, r - hw - 0.06, hw * 2 + 0.12, hw * 2 + 0.12)) { const p = iso(c + hw, r + hw, H * 0.55); if (Math.sin(t * 6 + col) > 0) { ctx.fillStyle = '#4fdc7a'; ctx.fillRect(p[0] - 6, p[1], 2, 2); } return; } // a blink over the sprite's own lights
+  if (drawBld('rack' + size + (dir ? 'r' : ''), c - hw - 0.06, r - hw - 0.06, hw * 2 + 0.12, hw * 2 + 0.12)) { const p = iso(c + hw, r + hw, H * 0.55); if (Math.sin(t * 6 + col) > 0) { ctx.fillStyle = '#4fdc7a'; ctx.fillRect(p[0] - 6, p[1], 2, 2); } return; } // a blink over the sprite's own lights
   box(c - hw, r - hw, c + hw, r + hw, 0, H, size === 3 ? '#1e252c' : '#262c33');
   poly(qL(c - hw + 0.04, c + hw - 0.04, r + hw, 6, H - 4), '#1a1f24', '#3a434c');
   for (let k = 0; k < rows; k++) for (let j = 0; j < 4; j++) {
@@ -2034,14 +2073,14 @@ function updateIT(dt) { // IT staff wander: a machine to check its link, now and
   for (const id of Object.keys(F.itw)) if (!mine.some(cw => String(cw.id) === id)) delete F.itw[id];
   for (const cw of mine) {
     let w = F.itw[cw.id];
-    if (!w) { const pc = Object.values(F.grid).find(o => o.kind === 'pc') || rackOf(F), p = pc ? nearWalkable(pc, [pc.c, pc.r]) : (walkCells()[0] || [0, 0]); w = F.itw[cw.id] = { c: p[0] + 0.5, r: p[1] + 0.5, path: [], dir: 1, walkT: 0, wait: 1, check: 'pc', going: null }; }
+    if (!w) { const pc = Object.values(F.grid).find(o => o.kind === 'pc') || rackOf(F), p = pc ? nearWalkable(pc, [pc.c, pc.r]) : (walkCells()[0] || [0, 0]); w = F.itw[cw.id] = { c: p[0] + 0.5, r: p[1] + 0.5, path: [], dir: 1, walkT: 0, wait: 1, dur: 1, workT: 0, tgt: pc || null, check: 'pc', going: null }; }
     if (w.path.length) {
       const [tc, tr] = w.path[0], dx = tc - w.c, dy = tr - w.r, d = Math.hypot(dx, dy), sp = tune.itSpeed * dt;
       if (d <= sp) { w.c = tc; w.r = tr; w.path.shift(); } else { w.c += dx / d * sp; w.r += dy / d * sp; }
       const sx = dx - dy; if (Math.abs(sx) > 0.01) w.dir = sx > 0 ? 1 : -1; w.walkT += dt; continue;
     }
-    if (w.going) { w.check = w.going; w.going = null; w.wait = tune.itCheckMin + rng() * (tune.itCheckMax - tune.itCheckMin); }
-    if (w.wait > 0) { w.wait -= dt; continue; }
+    if (w.going) { w.check = w.going; w.going = null; w.wait = tune.itCheckMin + rng() * (tune.itCheckMax - tune.itCheckMin); w.dur = w.wait; w.workT = 0; }
+    if (w.wait > 0) { w.wait -= dt; w.workT = (w.workT || 0) + dt; continue; }
     const ms = F.machines.filter(m => m.phase >= 2), rack = Object.values(F.grid).find(o => o.kind === 'rack'), pc = Object.values(F.grid).find(o => o.kind === 'pc');
     const roll = rng(); let tgt = null, kind = 'pc';
     if (roll < tune.itMachineOdds && ms.length) { tgt = ms[Math.floor(rng() * ms.length)]; kind = 'mach'; }
@@ -2049,7 +2088,7 @@ function updateIT(dt) { // IT staff wander: a machine to check its link, now and
     else if (pc) tgt = pc;
     else if (ms.length) { tgt = ms[Math.floor(rng() * ms.length)]; kind = 'mach'; }
     if (!tgt) { w.wait = 2; continue; }
-    routeTo(w, tgt); w.going = kind; w.check = null;
+    routeTo(w, tgt); w.going = kind; w.check = null; w.tgt = tgt; w.workT = 0;
   }
 }
 function updateIdle(dt) { // people here with no machine to run (more operators than machines, or free): they stroll the hall and stop for a while, so everyone in the site is on screen
@@ -2249,8 +2288,8 @@ function drawSkillWeb(t) { // a map of chapters (general + one per machine); tap
     ctx.save(); ctx.globalAlpha = ok ? 1 : 0.4;
     if (c.t) machineIcon(c.t, LX + 32, y + 36, 0.42, { mk: Math.max(1, mkAvail(c.t)) }); else perkIcon({ icon: c.id === 'map' ? 'core' : 'bars' }, LX + 32, y + 29, 0.8);
     ctx.restore();
-    ctx.font = `bold 14px ${FONT}`; const nm = ctx.measureText(c.name).width > LW - 72 ? c.name.replace(' CNC', '').replace('Centro di lavoro ', '') : c.name;
-    text(nm, LX + 58, y + 20, 14, ok ? '#fff' : '#9a8a78', 'left');
+    const nm = c.name; // the whole name, sliding if it is long
+    scrollText(nm, LX + 58, y + 20, LW - 74, 14, ok ? '#fff' : '#9a8a78', 'left');
     text(!ok ? `Si apre al livello ${c.lvl}` : pr ? `${pr[0]}/${pr[1]} abilità` : c.sub, LX + 58, y + 40, 11, !ok ? '#ffb35b' : pr && pr[0] === pr[1] ? '#7ef0a0' : '#cfd6dd', 'left');
     if (!ok) { const lx = LX + LW - 28, ly = y + 22; rrect(lx - 7, ly, 14, 11, 2, '#9a8a78'); ctx.strokeStyle = '#9a8a78'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(lx, ly, 5, Math.PI, 0); ctx.stroke(); }
     btn(LX + 6, y, LW - 12, 58, () => ok ? open(c.id) : toast(`${c.name}: si apre al livello ${c.lvl}`, '#ffb35b'), 'ch_' + c.id);
@@ -2283,7 +2322,7 @@ function drawSkillWeb(t) { // a map of chapters (general + one per machine); tap
       btn(h.x - 46, h.y - 46, 92, 92, () => ok ? open(h.c.id) : toast(`${h.c.name}: si apre al livello ${h.c.lvl}`, '#ffb35b'), 'hub_' + h.c.id);
     }
     ctx.restore();
-    text('Tocca un capitolo per aprire il suo albero', AX + AW / 2, AY + AH - 14, 12, 'rgba(255,255,255,0.5)');
+    scrollText('Tocca un capitolo per aprire il suo albero', AX + AW / 2, AY + AH - 14, AW - 30, 12, 'rgba(255,255,255,0.5)');
   } else { // one chapter: its hub in the middle and its branches
     const c = chs.find(x => x.id === view), ns = N.filter(n => n.ch === view), R = 28;
     for (const n of ns) { const from = n.req.length ? byId[n.req[0]] : { x: 0, y: 0 }; if (perkState(n) === 'fog' && (!n.req.length || perkState(byId[n.req[0]]) === 'fog')) continue; cord(cx + from.x, cy + from.y, cx + n.x, cy + n.y, PK(n.id), n.req.length ? R : 44, R); }
@@ -2305,7 +2344,7 @@ function drawSkillWeb(t) { // a map of chapters (general + one per machine); tap
     }
     ctx.restore();
     button('◀ Panoramica', AX + 10, AY + 10, 150, 36, () => open('map'), { size: 14, color: '#e6e1d3', name: 'webBack' });
-    text('Trascina per spostarti', AX + AW / 2, AY + AH - 14, 11, 'rgba(255,255,255,0.45)');
+    scrollText('Trascina per spostarti', AX + AW / 2, AY + AH - 14, AW - 30, 11, 'rgba(255,255,255,0.45)');
   }
   // the card on the right: the chosen node, or the chapter
   const sx = AX + AW + 12, sw = P.x + P.w - 18 - sx, n = byId[state.perkSel];
@@ -2324,7 +2363,7 @@ function drawSkillWeb(t) { // a map of chapters (general + one per machine); tap
     if (!fog) text(st === 'own' ? 'Già sbloccato' : st === 'open' ? 'Costo: 1 token' : st === 'level' ? `Serve il livello ${n.lvl}` : 'Prima sblocca il nodo collegato', sx + sw / 2, y, 15, st === 'own' ? '#7ef0a0' : st === 'open' ? '#ffe08a' : '#ffb35b');
     if (st === 'open') button(tok ? 'Sblocca' : 'Nessun token', sx + 20, y + 22, sw - 40, 56, () => buyPerk(n), { enabled: tok > 0, size: 20, name: 'buyPerk' });
   }
-  text(`Token: ${state.tokens || 0} · 1 a livello, +1 ogni 5 livelli, 2 per sede`, sx + sw / 2, P.y + P.h - 32, 10, '#cfd6dd');
+  scrollText(`Token: ${state.tokens || 0} · 1 a livello, +1 ogni 5 livelli, 2 per sede`, sx + sw / 2, P.y + P.h - 32, sw - 20, 10, '#cfd6dd');
 }
 // ---- Progress ---------------------------------------------------------------------------
 function addXp(n) {
@@ -2421,7 +2460,7 @@ function placeAt(c, r) {
     events.push({ type: 'place', m: m.type }); save(); startBuild(m);
   } else if (P.kind === 'src') { setCell(c, r, { kind: 'src', dir, t: 0.5, paid: P.cost }); save(); }
   else if (P.kind === 'pc') { setCell(c, r, { kind: 'pc', paid: P.cost }); save(); toast(crewIn(F, 'it').length ? 'Postazione PC pronta' : 'Postazione PC pronta: assegna un Informatico nella Squadra (Q)', '#5bc7ff'); }
-  else if (P.kind === 'rack') { setCell(c, r, { kind: 'rack', size: P.size || 1, paid: P.cost }); save(); toast('Rack di rete pronto: scegli quali macchine collegare', '#5bc7ff'); if (F.machines.some(m => m.phase >= 2)) openNetPick(); }
+  else if (P.kind === 'rack') { setCell(c, r, { kind: 'rack', size: P.size || 1, dir: dir || 0, paid: P.cost }); save(); toast('Rack di rete pronto: scegli quali macchine collegare', '#5bc7ff'); if (F.machines.some(m => m.phase >= 2)) openNetPick(); }
   else { setCell(c, r, { kind: 'crate', last: null, bump: 0, paid: P.cost }); save(); }
 }
 function setTool(id) { state.tool = id; state.placing = null; state.demo = null; }
@@ -2665,7 +2704,7 @@ function drawNetPick(t) {
     rrect(x, y, 286, 72, 12, on ? 'rgba(91,199,255,0.22)' : HT().card, on ? '#5bc7ff' : '#59626b', on ? 3 : 1.5);
     rrect(x + 12, y + 22, 28, 28, 6, on ? '#5bc7ff' : '#1b2229', '#fff', 2); if (on) { line([x + 18, y + 36], [x + 24, y + 43], '#14283c', 4); line([x + 24, y + 43], [x + 35, y + 28], '#14283c', 4); }
     machineIcon(m.type, x + 78, y + 64, 0.75, { status: 'off', t, mk: m.mk });
-    text(mShort(m.type, mkOf(m)), x + 120, y + 26, 16, '#fff', 'left');
+    scrollText(mName(m.type, mkOf(m)), x + 120, y + 26, 330, 16, '#fff', 'left'); // the whole name, sliding if it is long
     text(m.netPct == null ? 'non collegata' : `in rete ${m.netPct}% · rifai per migliorare`, x + 120, y + 50, 12, m.netPct == null ? '#9aa4ad' : '#5bc7ff', 'left');
     btn(x, y, 286, 72, () => { if (!on && netLinked(F).filter(o => !pick.includes(o.id)).length + pick.length + (m.netPct == null ? 1 : 0) > netCap(F)) return toast(`Porte del rack finite (${netCap(F)}): compra un rack più grande in Negozio > Rete`, '#ffb35b'); state.netPick = on ? pick.filter(id => id !== m.id) : pick.concat(m.id); sfx.click(); }, 'np' + i);
   });
@@ -2772,7 +2811,7 @@ function drawBugGame(t) {
     if (nd.k === 'rack') { rrect(nd.x - 30, nd.y - 40, 60, 80, 6, '#262c33', '#5bc7ff', 2); for (let k = 0; k < 5; k++) { ctx.fillStyle = (k + Math.floor(t * 4)) % 3 ? '#4fdc7a' : '#244a30'; ctx.fillRect(nd.x - 20 + (k % 3) * 14, nd.y - 28 + Math.floor(k / 3) * 30, 8, 5); } text('RACK', nd.x, nd.y + 52, 13, '#5bc7ff'); }
     else if (nd.k === 'pc') { rrect(nd.x - 34, nd.y - 30, 68, 46, 6, '#2b3138', '#cfd6dd', 2); rrect(nd.x - 28, nd.y - 24, 56, 34, 3, '#3d8fd6'); rrect(nd.x - 8, nd.y + 16, 16, 10, 2, '#59626b'); text('PC', nd.x, nd.y + 40, 13, '#cfd6dd'); }
     else if (nd.k === 'sw') { rrect(nd.x - 36, nd.y - 14, 72, 28, 6, '#262c33', '#f2c230', 2); for (let k = 0; k < 6; k++) { ctx.fillStyle = '#4fdc7a'; ctx.fillRect(nd.x - 28 + k * 10, nd.y - 4, 6, 6); } text('SWITCH', nd.x, nd.y + 26, 11, '#f2c230'); }
-    else { rrect(nd.x - 54, nd.y - 26, 108, 52, 10, '#1d3e5e', '#5bc7ff', 2); machineIcon(nd.m.type, nd.x - 26, nd.y + 22, 0.6, { status: 'off', t, mk: nd.m.mk }); textFit(mShort(nd.m.type, nd.m.mk), nd.x + 18, nd.y, 64, 12, '#e6f2fa'); }
+    else { rrect(nd.x - 54, nd.y - 26, 108, 52, 10, '#1d3e5e', '#5bc7ff', 2); machineIcon(nd.m.type, nd.x - 26, nd.y + 22, 0.6, { status: 'off', t, mk: nd.m.mk }); scrollText(mName(nd.m.type, nd.m.mk), nd.x + 18, nd.y, 64, 12, '#e6f2fa'); }
   }
   const R = (SMALL() ? 44 : 32);
   for (const g of mg.bugs) { if (!g.alive) continue; const [gx, gy, a] = bugPos(mg, g); drawBug(gx, gy, a, g.ph); btn(gx - R, gy - R, R * 2, R * 2, () => squash(g), 'bug' + mg.bugs.indexOf(g)); }
@@ -2835,7 +2874,7 @@ function drawSchema(t) {
     const [st, col] = schemaStatus(m);
     node(x, y, NW, nh, 'rgba(255,255,255,0.06)', col, () => {
       machineIcon(m.type, x + 26, y + nh - 6, Math.min(0.42, nh / 150), { status: m.cur ? 'work' : m.op ? 'wait' : 'off', t, mk: m.mk });
-      textFit(mShort(m.type, mkOf(m)), x + 52, y + 16, NW - 58, 12, '#fff', 'left');
+      scrollText(mName(m.type, mkOf(m)), x + 52, y + 16, NW - 58, 12, '#fff', 'left');
       text(st, x + 52, y + 32, 10, col, 'left');
       if (nh > 46) text(m.netPct != null ? `rete ${m.netPct}%` : `qualità ${Math.round(m.quality * 100)}%`, x + 52, y + 47, 9, m.netPct != null ? '#5bc7ff' : '#9aa4ad', 'left');
       if (m.cur) { ctx.fillStyle = '#7ef0a0'; ctx.beginPath(); ctx.arc(x + NW - 10, y + 10, 4 + Math.sin(t * 8), 0, Math.PI * 2); ctx.fill(); }
@@ -2888,7 +2927,7 @@ function drawLedger(t) {
   const P = panelFrame(`Bilancio · ${D.month} anno ${D.year}`, 1100, 620, () => { state.panel = null; });
   text(`Giorno ${d + 1} di 30 · mancano ${daysTxt(left)} alla fine del mese · "Previsto" = continuando con il ritmo di questo mese`, P.x + P.w / 2, P.y + 82, 13, '#cfd6dd');
   const cols = [P.x + 30, P.x + 330, P.x + 520, P.x + 710, P.x + 900], hy = P.y + 108;
-  ['Voce', 'Finora', 'Previsto da qui a fine mese', 'Totale del mese', ''].forEach((h, i) => text(h, cols[i] + (i ? 160 : 0), hy, 13, '#ffe08a', i ? 'right' : 'left'));
+  ['Voce', 'Finora', 'Previsto da qui a fine mese', 'Totale del mese', ''].forEach((h, i) => scrollText(h, cols[i] + (i ? 160 : 0), hy, i ? 176 : 280, 13, '#ffe08a', i ? 'right' : 'left'));
   line([P.x + 24, hy + 14], [P.x + P.w - 24, hy + 14], '#59626b', 1.5);
   let y = hy + 36, sumNow = 0, sumNext = 0; const rh = Math.min(34, (P.y + P.h - 150 - y) / (state.buildings.length * 2 + 3)); // rows shrink with five sites
   const row = (label, now, next, col, sub) => {
@@ -3045,7 +3084,7 @@ function button(label, x, y, w, h, fn, o = {}) {
   rrect(x, y + 4, w, h, 10, 'rgba(0,0,0,0.35)');
   rrect(x, y, w, h, 10, en ? col : '#59626b', en ? shade(col, 0.6) : '#3a4148', 2);
   rrect(x + 4, y + 3, w - 8, h * 0.35, 7, en ? 'rgba(255,255,255,0.25)' : 'rgba(255,255,255,0.08)');
-  text(label, x + w / 2, y + h / 2 + 1, o.size || 20, en ? (o.textColor || '#2b2410') : '#b5bcc3');
+  scrollText(label, x + w / 2, y + h / 2 + 1, w - 14, o.size || 20, en ? (o.textColor || '#2b2410') : '#b5bcc3');
   btn(x, y, w, h, () => { sfx.click(); fn(); }, o.name);
 }
 function panelFrame(title, w, h, onClose) {
@@ -3084,22 +3123,50 @@ function gearIcon(x, y, s, col) {
   ctx.closePath(); ctx.fillStyle = col; ctx.fill(); ctx.strokeStyle = shade(col, 0.6); ctx.lineWidth = 1.5; ctx.stroke();
   ctx.beginPath(); ctx.arc(0, 0, 4, 0, Math.PI * 2); ctx.fillStyle = '#4a2f1d'; ctx.fill(); ctx.restore();
 }
-function toolIcon(key, x, y, s) {
-  ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.lineJoin = 'round';
-  if (key === 'W') { // wrench
-    ctx.rotate(-0.7); rrect(-3, -4, 6, 26, 3, '#b8c0c7', '#4a525a', 1.5);
-    ctx.beginPath(); ctx.moveTo(-9, -16); ctx.lineTo(-9, -6); ctx.lineTo(9, -6); ctx.lineTo(9, -16); ctx.lineTo(4, -16); ctx.lineTo(4, -10); ctx.lineTo(-4, -10); ctx.lineTo(-4, -16); ctx.closePath();
-    ctx.fillStyle = '#d0d6dc'; ctx.fill(); ctx.strokeStyle = '#4a525a'; ctx.stroke();
-    rrect(-3, 8, 6, 12, 2, '#d8433a');
-  } else if (key === 'C') { // crimper pliers
-    ctx.fillStyle = '#d8433a'; ctx.strokeStyle = '#6a1e18'; ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.moveTo(-3, 0); ctx.lineTo(-10, 20); ctx.lineTo(-5, 21); ctx.lineTo(1, 2); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#3d8fd6'; ctx.beginPath(); ctx.moveTo(3, 0); ctx.lineTo(10, 20); ctx.lineTo(5, 21); ctx.lineTo(-1, 2); ctx.closePath(); ctx.fill(); ctx.stroke();
-    rrect(-7, -16, 14, 16, 3, '#9aa4ad', '#3a4148', 1.5); ctx.fillStyle = '#3a4148'; ctx.fillRect(-4, -12, 8, 3);
-  } else { // tester
-    rrect(-11, -16, 22, 32, 4, '#f2c230', '#6a5410', 1.5);
-    rrect(-7, -12, 14, 9, 2, '#1b2229'); ctx.fillStyle = '#5be38f'; ctx.fillRect(-5, -9, 7, 3);
-    ctx.beginPath(); ctx.arc(0, 6, 5, 0, Math.PI * 2); ctx.fillStyle = '#4a2f1d'; ctx.fill(); line([0, 6], [3, 3], '#f2c230', 1.5);
+function toolIcon(key, x, y, s) { // the three tools of the minigames, drawn in code with shading: torque wrench, crimping pliers, digital tester. Same box as before (about 24 x 46), centre on (x, y)
+  const grad = (x0, y0, x1, y1, st) => { const g = ctx.createLinearGradient(x0, y0, x1, y1); st.forEach(([o, c]) => g.addColorStop(o, c)); return g; };
+  const chrome = (x0, x1) => grad(x0, 0, x1, 0, [[0, '#6c767e'], [0.28, '#f1f4f6'], [0.55, '#b5bfc7'], [1, '#59626a']]);
+  const stroke = (pts, col, w) => { ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); pts.slice(1).forEach(p => p.length === 4 ? ctx.quadraticCurveTo(p[0], p[1], p[2], p[3]) : ctx.lineTo(p[0], p[1])); ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.stroke(); };
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  if (key === 'W') { // torque wrench: ratchet head, chrome shaft with a scale window, ribbed red grip
+    ctx.rotate(-0.7);
+    rrect(-3.4, -8, 6.8, 20, 2.2, chrome(-3.4, 3.4), '#3d454c', 1.2); // shaft
+    rrect(-2.5, -1, 5, 8.5, 1.2, '#1c2228', '#0d1115', 0.8); ctx.fillStyle = '#ffd24a'; for (let k = 0; k < 4; k++) ctx.fillRect(-1.7, 0.2 + k * 1.8, k % 2 ? 1.6 : 2.6, 0.6); // the scale
+    ctx.fillStyle = '#e24b3f'; ctx.fillRect(-2, 4.1, 4, 0.7); // pointer
+    rrect(-4.7, 11, 9.4, 14, 3.6, grad(-4.7, 0, 4.7, 0, [[0, '#7c1d17'], [0.3, '#e65a4d'], [0.6, '#c13a2f'], [1, '#6a1712']]), '#4a0f0b', 1.3); // grip
+    ctx.strokeStyle = 'rgba(40,5,3,0.4)'; ctx.lineWidth = 0.8; for (let yy = 13; yy < 24; yy += 2.4) { ctx.beginPath(); ctx.moveTo(-4.2, yy); ctx.lineTo(4.2, yy + 0.7); ctx.stroke(); }
+    rrect(-3.3, 24, 6.6, 3, 1.4, chrome(-3.3, 3.3), '#3d454c', 1); // end cap
+    rrect(-4.8, -12, 9.6, 6.5, 2, chrome(-4.8, 4.8), '#3d454c', 1.2); // neck
+    const hg = ctx.createRadialGradient(-3, -21, 1, 0, -18, 11); [[0, '#ffffff'], [0.4, '#d3dadf'], [1, '#7b858d']].forEach(([o, c]) => hg.addColorStop(o, c));
+    ctx.beginPath(); ctx.arc(0, -18, 9, 0, Math.PI * 2); ctx.fillStyle = hg; ctx.fill(); ctx.strokeStyle = '#363e45'; ctx.lineWidth = 1.5; ctx.stroke(); // ratchet head
+    ctx.beginPath(); for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3 + Math.PI / 6; ctx.lineTo(Math.cos(a) * 5.2, -18 + Math.sin(a) * 5.2); } ctx.closePath(); ctx.fillStyle = '#2a3036'; ctx.fill(); ctx.strokeStyle = '#8f9aa2'; ctx.lineWidth = 0.8; ctx.stroke(); // the socket
+    rrect(-1.9, -19.9, 3.8, 3.8, 0.6, '#aab4bb', '#1a1f24', 0.8); // square drive
+    ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(0, -18, 7.2, Math.PI * 1.1, Math.PI * 1.55); ctx.stroke(); // glint
+  } else if (key === 'C') { // crimping pliers: grey head with a die and jaws, two curved handles with rubber grips, pivot rivet
+    const hand = (sx, dark, mid, light) => {
+      stroke([[sx * 1.2, 2], [sx * 4, 11, sx * 6.2, 15.5]], '#2e353b', 5.2); stroke([[sx * 1.2, 2], [sx * 4, 11, sx * 6.2, 15.5]], '#a3adb5', 3.6); // metal arm
+      stroke([[sx * 5.4, 13.5], [sx * 7.4, 18, sx * 9.2, 22.5]], dark, 8); stroke([[sx * 5.4, 13.5], [sx * 7.4, 18, sx * 9.2, 22.5]], mid, 6); stroke([[sx * 4.6 - sx * 0.6, 13.8], [sx * 6.6 - sx * 0.6, 18, sx * 8.2 - sx * 0.6, 22]], light, 1.6); // rubber grip and its shine
+    };
+    hand(-1, '#5d1812', '#d8433a', '#ff9a8e'); hand(1, '#143e66', '#3d8fd6', '#a9d8ff');
+    ctx.beginPath(); ctx.moveTo(-8, -3); ctx.lineTo(-8.5, -13); ctx.quadraticCurveTo(-8, -17.5, -3, -18); ctx.lineTo(3, -18); ctx.quadraticCurveTo(8, -17.5, 8.5, -13); ctx.lineTo(8, -3); ctx.quadraticCurveTo(7, 3.5, 0, 4); ctx.quadraticCurveTo(-7, 3.5, -8, -3); ctx.closePath(); // the head
+    ctx.fillStyle = grad(-8.5, 0, 8.5, 0, [[0, '#59626a'], [0.3, '#c9d1d7'], [0.6, '#98a3ab'], [1, '#4a535b']]); ctx.fill(); ctx.strokeStyle = '#2b3238'; ctx.lineWidth = 1.4; ctx.stroke();
+    rrect(-5, -17.5, 10, 7.5, 1.8, '#1f252b', '#0c1013', 0.8); // the jaw opening
+    ctx.fillStyle = '#7e8a93'; ctx.beginPath(); ctx.moveTo(-3.6, -10.2); ctx.lineTo(-3.6, -13.2); ctx.lineTo(-1.8, -14.8); ctx.lineTo(-1.8, -10.2); ctx.closePath(); ctx.fill(); ctx.beginPath(); ctx.moveTo(3.6, -10.2); ctx.lineTo(3.6, -13.2); ctx.lineTo(1.8, -14.8); ctx.lineTo(1.8, -10.2); ctx.closePath(); ctx.fill(); // the two crimping dies
+    ctx.fillStyle = '#c8803a'; ctx.fillRect(-0.9, -16.5, 1.8, 4.5); // a copper wire end in the dies
+    ctx.strokeStyle = '#3a4248'; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(-6.4, -7); ctx.lineTo(6.4, -7); ctx.stroke(); // seam
+    const rv = ctx.createRadialGradient(-0.6, 0.6, 0.3, 0, 1.6, 3); rv.addColorStop(0, '#ffffff'); rv.addColorStop(1, '#6d7780'); ctx.beginPath(); ctx.arc(0, 1.4, 2.6, 0, Math.PI * 2); ctx.fillStyle = rv; ctx.fill(); ctx.strokeStyle = '#2b3238'; ctx.lineWidth = 1; ctx.stroke(); // pivot rivet
+    ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-6.5, -4); ctx.lineTo(-6.8, -12.5); ctx.stroke(); // glint on the head
+  } else { // digital tester: yellow body with dark rubber corners, green screen with digits, dial with ticks, three sockets
+    rrect(-12.5, -17.5, 25, 35, 5, grad(0, -17.5, 0, 17.5, [[0, '#ffe066'], [0.5, '#f2c230'], [1, '#c99414']]), '#5a430a', 1.6);
+    ctx.fillStyle = '#272c32'; [[-12.5, -17.5], [8.5, -17.5], [-12.5, 13.5], [8.5, 13.5]].forEach(([cx, cy]) => { rrect(cx + 0.2, cy + 0.2, 3.6, 3.6, 1.4, '#272c32'); }); // rubber corners
+    rrect(-9.6, -14.6, 19.2, 29.2, 3, '#2a3036', '#0f1316', 1); // the bezel
+    rrect(-7.6, -12.6, 15.2, 9.4, 1.6, grad(0, -12.6, 0, -3.2, [[0, '#c4f2bd'], [1, '#86d58c']]), '#0f1316', 0.9); // the screen
+    ctx.fillStyle = '#17361d'; ctx.font = 'bold 5.2px monospace'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillText('4.20', 6.8, -7.9); ctx.fillStyle = '#2b5d33'; ctx.font = 'bold 2.6px monospace'; ctx.textAlign = 'left'; ctx.fillText('V', -6.6, -4.6); // the reading
+    ctx.fillStyle = 'rgba(255,255,255,0.28)'; ctx.beginPath(); ctx.moveTo(-7.6, -12.6); ctx.lineTo(0, -12.6); ctx.lineTo(-4.8, -3.2); ctx.lineTo(-7.6, -3.2); ctx.closePath(); ctx.fill(); // glare
+    ctx.strokeStyle = '#d9dee2'; ctx.lineWidth = 0.9; for (let k = 0; k < 9; k++) { const a = Math.PI * (0.8 + k * 0.175); ctx.beginPath(); ctx.moveTo(Math.cos(a) * 7.4, 3.6 + Math.sin(a) * 7.4); ctx.lineTo(Math.cos(a) * 8.6, 3.6 + Math.sin(a) * 8.6); ctx.stroke(); } // dial ticks
+    const dg = ctx.createRadialGradient(-1.6, 2, 0.5, 0, 3.6, 7); dg.addColorStop(0, '#6a727a'); dg.addColorStop(1, '#1e2328'); ctx.beginPath(); ctx.arc(0, 3.6, 6, 0, Math.PI * 2); ctx.fillStyle = dg; ctx.fill(); ctx.strokeStyle = '#0c0f12'; ctx.lineWidth = 1; ctx.stroke(); // the dial
+    ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(0, 3.6); ctx.lineTo(3.4, 0.2); ctx.stroke(); ctx.beginPath(); ctx.arc(0, 3.6, 1.3, 0, Math.PI * 2); ctx.fillStyle = '#c7ced4'; ctx.fill(); // the pointer
+    [[-5.2, '#b3322a'], [0, '#1a1e22'], [5.2, '#d8d8d8']].forEach(([cx, col]) => { ctx.beginPath(); ctx.arc(cx, 12.2, 2.3, 0, Math.PI * 2); ctx.fillStyle = '#0c0f12'; ctx.fill(); ctx.beginPath(); ctx.arc(cx, 12.2, 1.3, 0, Math.PI * 2); ctx.fillStyle = col; ctx.fill(); }); // sockets
   }
   ctx.restore();
 }
@@ -3173,8 +3240,8 @@ function drawBottomBar(t) {
   rrect(-4, y0, W + 8, BAR_H + 8, 0, T.bar, T.edge, 2);
   const sep = x => { ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(x, y0 + 14, 2, BAR_H - 28); };
   // view: zoom and the game menu
-  const small = (x, y, lab, fn, name) => { rrect(x, y, 40, 38, 9, T.panel, T.edge, 1.5); text(lab, x + 20, y + 19, 20, '#fff'); btn(x, y, 40, 38, fn, name); };
-  small(12, by, '+', () => setZoom(cam.zoom * 1.2), 'hud0'); small(12, by + 44, '-', () => setZoom(cam.zoom / 1.2), 'hud1');
+  const small = (x, y, lab, fn, name, up = 0, down = 0) => { rrect(x, y, 40, 38, 9, T.panel, T.edge, 1.5); text(lab, x + 20, y + 19, 20, '#fff'); btn(x - (SMALL() ? 4 : 0), y - up, 40 + (SMALL() ? 8 : 0), 38 + up + down, fn, name); }; // on a phone the hit areas reach to the edges of the bar and of the screen
+  small(12, by, '+', () => setZoom(cam.zoom * 1.2), 'hud0', SMALL() ? 10 : 0, SMALL() ? 3 : 0); small(12, by + 44, '-', () => setZoom(cam.zoom / 1.2), 'hud1', SMALL() ? 3 : 0, SMALL() ? 10 : 0);
   rrect(58, by, 44, bh, 9, T.panel, T.edge, 1.5); rrect(70, by + 24, 7, 22, 1, '#fff'); rrect(83, by + 24, 7, 22, 1, '#fff'); text('Menu', 80, by + bh - 12, 11, '#fff');
   btn(58, by, 44, bh, () => { scene = 'pause'; confirmNew = 0; }, 'hud2');
   sep(110);
@@ -3274,36 +3341,43 @@ function fitsSomewhere(tp, mk) { // is there a free spot for this footprint in t
   return (fitMemo.v[id] = cellList(F).some(([c, r]) => fitsAt(c, r, mk, 0, null, tp) || fitsAt(c, r, mk, 1, null, tp)));
 }
 function drawShop(t) {
-  const P = panelFrame('Negozio', 1060, 580, () => { state.panel = null; });
+  const P = panelFrame('Negozio', 1060, 640, () => { state.panel = null; });
   ['Macchine', 'Rete', 'Sede'].forEach((lab, i) => {
     const x = P.x + 30 + i * 200, y = P.y + 74, on = state.shopTab === i;
     rrect(x, y, 186, 40, 10, on ? '#f2c230' : HT().card, '#1b2229', 2);
     text(lab, x + 93, y + 21, 18, on ? '#2b2410' : '#cfd6dd'); btn(x, y, 186, 40, () => { state.shopTab = i; sfx.click(); }, 'tab' + i);
   });
   text(`Monete: ${fmt(state.coins)}`, P.x + P.w - 30, P.y + 94, 20, '#ffe08a', 'right');
-  if (state.shopTab === 0) {
+  if (state.shopTab === 0) { // Macchine: five cards, each in the same order top to bottom: picture, name, what it does, version, the numbers, the price, buy
     ORDER.forEach((tp, i) => {
-      const x = P.x + 26 + i * 204, y = P.y + 132, w = 192, h = 420, lvl = mcfg('unlock', tp), locked = state.level < lvl, cost = costOf(tp);
+      const x = P.x + 26 + i * 204, y = P.y + 132, w = 192, h = 470, lvl = mcfg('unlock', tp), locked = state.level < lvl, cost = costOf(tp);
+      state.shopMk = state.shopMk || {}; const av = mkAvail(tp), mk = Math.min(av, state.shopMk[tp] || av), mcost = Math.round(cost * MK_COST[mk - 1]);
+      const pw = powerOf(tp, mk), left = powerCap(F) - powerUsed(F), pwOk = pw <= left, fit = !locked && fitsSomewhere(tp, mk), dims = fpDims(mk, 0, tp);
+      const line = yy => { ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(x + 14, y + yy, w - 28, 2); };
       rrect(x, y, w, h, 14, locked ? '#3a2416' : HT().card, MACH[tp].color, 2);
       ctx.save(); if (locked) ctx.globalAlpha = 0.35;
-      ctx.fillStyle = 'rgba(255,255,255,0.06)'; ctx.fillRect(x + 10, y + 12, w - 20, 130);
-      { const av0 = mkAvail(tp), mk0 = Math.min(av0, (state.shopMk || {})[tp] || av0); machineIcon(tp, x + w / 2, y + 100, 1.45, { t, busy: !locked, status: locked ? 'off' : 'work', mk: mk0 }); }
+      ctx.fillStyle = 'rgba(255,255,255,0.06)'; ctx.fillRect(x + 10, y + 12, w - 20, 122);
+      machineIcon(tp, x + w / 2, y + 96, 1.45, { t, busy: !locked, status: locked ? 'off' : 'work', mk });
       ctx.restore();
-      wrapText(mName(tp, Math.min(mkAvail(tp), (state.shopMk || {})[tp] || mkAvail(tp))), x + w / 2, y + 164, w - 20, 17, '#fff', 20, 'center');
-      text(MACH[tp].desc, x + w / 2, y + 214, 13, '#b9c4ce');
-      state.shopMk = state.shopMk || {}; const av = mkAvail(tp), mk = Math.min(av, state.shopMk[tp] || av), mcost = Math.round(cost * MK_COST[mk - 1]);
       if (mk > 1) { rrect(x + w - 58, y + 18, 44, 22, 4, '#e0b84a', '#2b2410', 1.5); text(MK_NAME[mk - 1].trim(), x + w - 36, y + 29, 12, '#2b2410'); }
-      text(`Lavora un pezzo in ${(timeOf(tp) * MK_T[mk - 1]).toFixed(1)} s`, x + w / 2, y + 240, 13, mk > 1 ? '#ffe08a' : '#b9c4ce');
-      if (av > 1 && !locked) for (let k = 1; k <= av; k++) { const bx = x + w / 2 - av * 18 + (k - 1) * 36; button(['I', 'II', 'III', 'IV', 'V'][k - 1], bx, y + 280, 34, 28, () => { state.shopMk[tp] = k; sfx.click(); }, { size: 13, color: k === mk ? '#e0b84a' : '#e6e1d3', name: `mk${tp}${k}` }); }
-      const pw = powerOf(tp, mk), left = powerCap(F) - powerUsed(F), pwOk = pw <= left, fit = !locked && fitsSomewhere(tp, mk);
-      text(`${fpDims(mk, 0, tp)[0]}×${fpDims(mk, 0, tp)[1]} celle · ${pw} kW`, x + w / 2, y + 262, 13, pwOk && fit ? '#b9c4ce' : '#ff8a7a');
-      if (!locked) text(!fit ? 'Non c\'è spazio libero di questa misura' : `Corrente: ${left} kW liberi → ${left - pw}`, x + w / 2, y + 407, 11, !fit || !pwOk ? '#ff8a7a' : '#9ce8b4');
-      if (owned(tp) && av < 2) text(`Ne possiedi ${owned(tp)}`, x + w / 2, y + 290, 14, '#7ef0a0');
-      if (locked) { rrect(x + 30, y + 330, w - 60, 56, 10, '#1b2229', '#59626b', 2); text(`Livello ${lvl}`, x + w / 2, y + 358, 18, '#ffb35b'); }
-      else {
-        coinIcon(x + 34, y + 322, 0.9); text(fmt(mcost), x + 52, y + 322, 20, state.coins >= mcost ? '#ffe08a' : '#ff8a7a', 'left');
-        button(!fit ? 'Non c\'è spazio' : !pwOk ? 'Corrente insufficiente' : 'Compra', x + 20, y + 342, w - 40, 54, () => buy(tp, mk), { enabled: state.coins >= mcost && pwOk && fit, name: 'buy' + tp, size: pwOk ? 18 : 14 });
-      }
+      wrapText(mName(tp, mk), x + w / 2, y + 154, w - 20, 17, '#fff', 20, 'center'); // 1. what it is
+      wrapText(MACH[tp].desc, x + w / 2, y + 200, w - (SMALL() ? 44 : 24), 12, '#b9c4ce', 15, 'center'); // 2. what it does (narrower on a phone, where small text is drawn larger)
+      line(232);
+      text('Versione', x + w / 2, y + 247, 12, '#8fa0ae'); // 3. the version: a big arrow each side, so a finger cannot miss
+      { const roman = ['I', 'II', 'III', 'IV', 'V'], by2 = y + 258, bw = 52, bh2 = 42, can = av > 1 && !locked;
+        button('◀', x + 12, by2, bw, bh2, () => { state.shopMk[tp] = Math.max(1, mk - 1); sfx.click(); }, { size: 20, color: '#e0b84a', enabled: can && mk > 1, name: `mkPrev${tp}` });
+        button('▶', x + w - 12 - bw, by2, bw, bh2, () => { state.shopMk[tp] = Math.min(av, mk + 1); sfx.click(); }, { size: 20, color: '#e0b84a', enabled: can && mk < av, name: `mkNext${tp}` });
+        text(`Mk ${roman[mk - 1]}`, x + w / 2, by2 + bh2 / 2, 18, locked ? '#8a8f94' : '#ffe08a'); }
+      line(312);
+      const row = (yy, k, v, col) => { text(k, x + 16, y + yy, 13, '#8fa0ae', 'left'); text(v, x + w - 16, y + yy, 14, col, 'right'); }; // 4. the numbers, label left and value right
+      row(330, 'Tempo', `${(timeOf(tp) * MK_T[mk - 1]).toFixed(1)} s a pezzo`, mk > 1 ? '#ffe08a' : '#fff');
+      row(352, 'Spazio', `${dims[0]}×${dims[1]} celle`, locked || fit ? '#fff' : '#ff8a7a');
+      row(374, 'Corrente', pwOk ? `${pw} kW` : `${pw} kW (liberi ${Math.max(0, left)})`, pwOk ? '#fff' : '#ff8a7a');
+      line(388);
+      if (locked) { rrect(x + 20, y + 400, w - 40, 56, 10, '#1b2229', '#59626b', 2); text(`Livello ${lvl}`, x + w / 2, y + 428, 18, '#ffb35b'); return; }
+      coinIcon(x + 28, y + 407, 0.9); text(fmt(mcost), x + 46, y + 407, 20, state.coins >= mcost ? '#ffe08a' : '#ff8a7a', 'left'); // 5. the price and buy
+      if (owned(tp)) text(`Ne hai ${owned(tp)}`, x + w - 16, y + 407, 13, '#7ef0a0', 'right');
+      button(!fit ? 'Non c\'è spazio' : !pwOk ? 'Corrente insufficiente' : 'Compra', x + 14, y + 420, w - 28, 42, () => buy(tp, mk), { enabled: state.coins >= mcost && pwOk && fit, name: 'buy' + tp, size: pwOk && fit ? 18 : 14 });
     });
   } else if (state.shopTab === 1) { // Rete: three racks, each connects a number of machines
     const cap = netCap(F), linked = netLinked(F).length;
@@ -3371,9 +3445,8 @@ function drawCrew(t) { // the crew, site by site: tabs for every site, a job for
   state.buildings.forEach((b, i) => {
     const x = P.x + 24 + i * (tw + 8), on = b === vb, n = crewOf(b).length, need = jobNeeds(b).length > 0;
     rrect(x, P.y + 70, tw, 46, 9, on ? '#f2c230' : 'rgba(255,255,255,0.08)', on ? '#7a5a10' : '#3a4148', on ? 2.5 : 1.5);
-    ctx.font = `bold 13px ${FONT}`; const nm = ctx.measureText(b.name).width > tw - 20 ? b.name.split(' ')[0] : b.name;
-    text(nm + (b === F ? ' · qui' : ''), x + tw / 2, P.y + 86, 13, on ? '#2b2410' : '#fff');
-    text(`${n}/${staffCap(b)} persone`, x + tw / 2, P.y + 104, 11, on ? '#2b2410' : n >= staffCap(b) ? '#ffb35b' : '#cfd6dd');
+    scrollText(b.name + (b === F ? ' · qui' : ''), x + tw / 2, P.y + 86, tw - 22, 13, on ? '#2b2410' : '#fff');
+    scrollText(`${n}/${staffCap(b)} persone`, x + tw / 2, P.y + 104, tw - 22, 11, on ? '#2b2410' : n >= staffCap(b) ? '#ffb35b' : '#cfd6dd');
     if (need) { rrect(x + tw - 14, P.y + 64, 16, 16, 8, '#d8433a', '#fff', 1.5); text('!', x + tw - 6, P.y + 72, 10, '#fff'); }
     btn(x, P.y + 70, tw, 46, () => { state.crewSite = b.id; state.crewPage = 0; state.movePick = null; sfx.click(); }, 'crewTab' + i);
   });
@@ -3405,7 +3478,7 @@ function drawCrew(t) { // the crew, site by site: tabs for every site, a job for
     text(cw.name, x + 58, y + 28, 17, '#fff', 'left');
     button(J.short, x + 150, y + 8, 150, 40, () => cycleJob(cw), { color: cw.job === 'mach' ? '#e07a2e' : cw.job === 'mag' ? '#7ed08a' : cw.job === 'it' ? '#5bc7ff' : cw.job === 'tech' ? '#b38be0' : '#9aa4ad', size: 15, name: 'job' + cw.id });
     const right = others.length ? 400 : 506;
-    { const m = cw.job === 'mach' ? allMachines().find(x2 => x2.id === cw.m) : null; text(cw.job === 'mach' ? (m ? mShort(m.type, mkOf(m)) : 'aspetta una macchina') : cw.job === 'mag' ? 'porta barre e pezzi' : cw.job === 'it' ? 'tiene lontani i BUG' : cw.job === 'tech' ? `installa da solo (${Math.round(techChanceAt(vb) * 100)}%)` : 'scegli un lavoro', x + 308 + (right - 308) / 2, y + 28, 12, m ? '#9ce8b4' : '#cfd6dd'); }
+    { const m = cw.job === 'mach' ? allMachines().find(x2 => x2.id === cw.m) : null; scrollText(cw.job === 'mach' ? (m ? mName(m.type, mkOf(m)) : 'aspetta una macchina') : cw.job === 'mag' ? 'porta barre e pezzi' : cw.job === 'it' ? 'tiene lontani i BUG' : cw.job === 'tech' ? `installa da solo (${Math.round(techChanceAt(vb) * 100)}%)` : 'scegli un lavoro', x + 308 + (right - 308) / 2, y + 28, right - 308 - 10, 12, m ? '#9ce8b4' : '#cfd6dd'); }
     if (others.length) button('Sposta ▸', x + 406, y + 8, 100, 40, () => { state.movePick = cw.id; sfx.click(); }, { color: '#e6e1d3', size: 13, name: 'move' + cw.id });
   });
   // the job picker: four big choices, and for an operator the machine to sit at
@@ -3434,7 +3507,7 @@ function drawCrew(t) { // the crew, site by site: tabs for every site, a job for
       const cwid = (pw - 36) / empty.length;
       empty.forEach((m, i) => {
         const x = px + 18 + i * cwid, mine = jp.m === m.id;
-        button(mShort(m.type, mkOf(m)) + (m.line != null ? ' ·L' : ''), x + 3, py + 274, cwid - 6, 40, () => { setJob(jp, 'mach', m); state.jobPick = null; toast(mSay(m.type, mkOf(m), `${jp.name} {sul} {name}`), '#7ef0a0'); }, { color: mine ? '#f2c230' : '#e6e1d3', size: 12, name: 'pickMach' + i });
+        button(mName(m.type, mkOf(m)) + (m.line != null ? ' · in una linea' : ''), x + 3, py + 274, cwid - 6, 40, () => { setJob(jp, 'mach', m); state.jobPick = null; toast(mSay(m.type, mkOf(m), `${jp.name} {sul} {name}`), '#7ef0a0'); }, { color: mine ? '#f2c230' : '#e6e1d3', size: 12, name: 'pickMach' + i });
       });
     }
     button('Fatto', px + pw - 130, py + ph - 52, 112, 38, () => { state.jobPick = null; sfx.click(); }, { size: 14, name: 'jobDone' });
@@ -3665,12 +3738,12 @@ function drawRecipes(t) {
     rrect(x, y, 494, 48, 10, known ? HT().card : '#3a2416', known ? matOf(mat).col : '#3a4148', 2);
     if (known) {
       rc.seq.split('').forEach((ch, k) => badge(ch, x + 10 + k * 62, y + 11));
-      { const x0 = x + 10 + rc.seq.length * 62, x1 = x + 400, sz = Math.max(10, Math.min(15, (x1 - x0) / (0.56 * rc.name.length))); text(rc.name, (x0 + x1) / 2, y + 25, sz, '#fff'); } // between the machines and the price, smaller when the row is full
+      { const x0 = x + 10 + rc.seq.length * 62, x1 = x + 400; scrollText(rc.name, (x0 + x1) / 2, y + 25, x1 - x0 - 8, 15, '#fff'); } // between the machines and the price, sliding when the row is full
       coinIcon(x + 410, y + 24, 0.7); text(fmt(recipeVal(rc.seq, mat)), x + 424, y + 25, 16, '#ffe08a', 'left');
       { const im = pieceArt(rc.seq, mat); if (im) { const k = 34 / Math.max(im.naturalWidth, im.naturalHeight), w = im.naturalWidth * k, h = im.naturalHeight * k; ctx.save(); ctx.imageSmoothingEnabled = k < 1; ctx.drawImage(im, x + 474 - w / 2, y + 24 - h / 2, w, h); ctx.restore(); } } // the piece itself, in its metal
     } else if (seen) { // seen in a client's request: the drawing is known, the piece not made yet
       ctx.globalAlpha = 0.6; rc.seq.split('').forEach((ch, k) => badge(ch, x + 10 + k * 62, y + 11)); ctx.globalAlpha = 1;
-      text(rc.name, x + 330, y + 18, 15, '#cfd6dd'); text(`da produrre · premio ${fmt(Math.round(recipeVal(rc.seq, mat) * tune.newRecipePieces))} al primo pezzo`, x + 330, y + 35, 10, '#5bc7ff');
+      { const bx0 = x + 10 + rc.seq.length * 62, bw = x + 484 - bx0; scrollText(rc.name, bx0 + bw / 2, y + 18, bw, 15, '#cfd6dd'); scrollText(`da produrre · premio ${fmt(Math.round(recipeVal(rc.seq, mat) * tune.newRecipePieces))} al primo pezzo`, bx0 + bw / 2, y + 35, bw, 10, '#5bc7ff'); }
     } else {
       const can = rc.seq.split('').every(ch => state.level >= (mcfg('unlock', ch) || 1)) && (mat === 'acc' || matOpen(matOf(mat))); // every machine it needs is already unlocked: a hint
       const last = rc.seq.length - 1; // every piece starts from the cut-off saw, so the hint is the last machine
@@ -4316,10 +4389,10 @@ function updateTechs(b, dt) { // technicians stroll from machine to machine, che
   const cells = walkCells();
   for (const cw of mine) {
     let w = b.techw[cw.id]; if (!w) { const p = cells[Math.floor(rng() * cells.length)] || [0, 0]; w = b.techw[cw.id] = { c: p[0] + 0.5, r: p[1] + 0.5, path: [], wait: rng() * 2, dir: 1, walkT: 0 }; }
-    if (w.wait > 0) { w.wait -= dt; continue; }
-    if (w.path.length) { const [tc, tr] = w.path[0], dx = tc - w.c, dy = tr - w.r, d = Math.hypot(dx, dy), sp = 1.3 * dt; w.walkT += dt; if (Math.abs(dx - dy) > 0.01) w.dir = dx - dy > 0 ? 1 : -1; if (d <= sp) { w.c = tc; w.r = tr; w.path.shift(); if (!w.path.length) w.wait = 1.5 + rng() * 3; } else { w.c += dx / d * sp; w.r += dy / d * sp; } continue; }
+    if (w.wait > 0) { w.wait -= dt; w.workT = (w.workT || 0) + dt; continue; }
+    if (w.path.length) { const [tc, tr] = w.path[0], dx = tc - w.c, dy = tr - w.r, d = Math.hypot(dx, dy), sp = 1.3 * dt; w.walkT += dt; if (Math.abs(dx - dy) > 0.01) w.dir = dx - dy > 0 ? 1 : -1; if (d <= sp) { w.c = tc; w.r = tr; w.path.shift(); if (!w.path.length) { w.wait = tune.techStayMin + rng() * (tune.techStayMax - tune.techStayMin); w.dur = w.wait; w.workT = 0; } } else { w.c += dx / d * sp; w.r += dy / d * sp; } continue; }
     const m = b.machines[Math.floor(rng() * Math.max(1, b.machines.length))], to = m ? nearWalkable(m, [Math.floor(w.c), Math.floor(w.r)]) : cells[Math.floor(rng() * cells.length)];
-    w.path = to ? bfs([Math.floor(w.c), Math.floor(w.r)], to) : []; if (!w.path.length) w.wait = 2;
+    w.path = to ? bfs([Math.floor(w.c), Math.floor(w.r)], to) : []; w.tgt = m && to ? m : null; w.dur = 0; w.workT = 0; if (!w.path.length) w.wait = 2;
   }
 }
 function noahScreen() { const n = state.noahW; if (!n || !F || n.b !== F.id || state.town) return null; const p = iso(n.c, n.r, 0); return toScreen(p[0], p[1]); }
@@ -5445,7 +5518,7 @@ function updateWorld(dt) {
 function drawGhost(P, c, r, t) {
   ctx.globalAlpha = 0.55;
   if (P.kind === 'mach') drawMachine(P.m ? P.m.type : P.type, c, r, { status: 'off', t, mk: P.m ? P.m.mk : P.mk, dir: P.dir });
-  else if (P.kind === 'src') drawSource(c, r); else if (P.kind === 'rack') drawRack(c, r, t); else if (P.kind === 'pc') drawPC(c, r, t); else drawCrateAt(c, r, 0);
+  else if (P.kind === 'src') drawSource(c, r); else if (P.kind === 'rack') drawRack(c, r, t, P.size || 1, P.dir); else if (P.kind === 'pc') drawPC(c, r, t); else drawCrateAt(c, r, 0);
   ctx.globalAlpha = 1;
 }
 const OUTSIDE_DARK = '#10151c'; let outCan = null;
@@ -5469,7 +5542,7 @@ function drawWorld(t) {
   const objs = wallSegs().concat(annexWalls());
   for (const o of cells) {
     const d = o.c + o.r + 1;
-    if (o.kind === 'rack') objs.push({ d, f: () => drawRack(o.c, o.r, t, rackSize(o)) });
+    if (o.kind === 'rack') objs.push({ d, f: () => drawRack(o.c, o.r, t, rackSize(o), o.dir) });
     else if (o.kind === 'src') objs.push({ d, f: () => drawSource(o.c, o.r, o.mat || 'acc', (o.stock || []).length) });
     else if (o.kind === 'crate') objs.push({ d, f: () => drawCrateAt(o.c, o.r, o.bump || 0) });
     else if (o.kind === 'pc') objs.push({ d, f: () => drawPC(o.c, o.r, t) });
@@ -5505,7 +5578,7 @@ function drawWorld(t) {
   for (const k of F.trucks || []) objs.push({ d: k.c + k.r + 0.8, f: () => drawTruck(k, t) });
   for (const [wid, w] of Object.entries(F.itw || {})) if (atWork && !w.hidden) objs.push({ d: w.c + w.r + 0.01, f: () => {
     const p = iso(w.c, w.r, 0), moving = w.path.length > 0, step = moving ? Math.floor(w.walkT * 6) % 2 : 0;
-    if (!drawPerson('it', wid, p[0], p[1], { flip: w.dir > 0, moving, walkT: w.walkT, work: !moving, t })) { ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(p[0] - 9, p[1] - 2, 18, 4); sprite(moving ? (step ? 'walk1' : 'walk0') : (Math.sin(t * 7) > 0 ? 'work' : 'walk0'), p[0], p[1] - step, 2, w.dir < 0, IT_PAL); }
+    if (!drawPerson('it', wid, p[0], p[1], { flip: w.dir > 0, moving, walkT: w.walkT, work: !moving, t, ...(!moving ? actOf(w, 'it', wid) : {}) })) { ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(p[0] - 9, p[1] - 2, 18, 4); sprite(moving ? (step ? 'walk1' : 'walk0') : (Math.sin(t * 7) > 0 ? 'work' : 'walk0'), p[0], p[1] - step, 2, w.dir < 0, IT_PAL); }
     if (!moving && w.check) { const [sx, sy] = [p[0] + 10, p[1] - 44]; rrect(sx - 11, sy - 11, 22, 20, 5, '#fff', '#2f7fb0', 1.5); phaseIcon(w.check === 'mach' ? 1 : 2, sx, sy - 1, 0.7, '#2f7fb0'); }
   } });
   { const n = state.noahW; if (n && n.b === F.id) objs.push({ d: n.c + n.r + 0.02, f: () => { // ChiefTech Noah on his rounds
@@ -5515,7 +5588,7 @@ function drawWorld(t) {
   } }); }
   if (atWork) for (const [wid, w] of Object.entries(F.techw || {})) objs.push({ d: w.c + w.r + 0.01, f: () => { // technicians (no floating wrench over their heads: the work pose shows the job)
     const p = iso(w.c, w.r, 0), step = w.path.length ? Math.floor(w.walkT * 6) % 2 : 0;
-    if (!drawPerson('tech', wid, p[0], p[1], { flip: w.dir > 0, moving: !!w.path.length, walkT: w.walkT, work: !w.path.length, t })) { ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(p[0] - 9, p[1] - 2, 18, 4); sprite(w.path.length ? (step ? 'walk1' : 'walk0') : (Math.sin(t * 7) > 0 ? 'work' : 'walk0'), p[0], p[1] - step, 2, w.dir < 0, TECH_PAL); }
+    if (!drawPerson('tech', wid, p[0], p[1], { flip: w.dir > 0, moving: !!w.path.length, walkT: w.walkT, work: !w.path.length, t, ...(!w.path.length ? actOf(w, 'tech', wid) : {}) })) { ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(p[0] - 9, p[1] - 2, 18, 4); sprite(w.path.length ? (step ? 'walk1' : 'walk0') : (Math.sin(t * 7) > 0 ? 'work' : 'walk0'), p[0], p[1] - step, 2, w.dir < 0, TECH_PAL); }
   } });
   { const P = entryPath(F); if (P) for (const q of P.deco) objs.push({ d: q.c + q.r, f: () => q.k === 'plant' ? drawBld('plant', q.c - 0.22, q.r - 0.22, 0.44, 0.44) : drawFlowers(q.c, q.r, 2) }); } // plants and flowers along the path to the staff door, in depth order with the staff room so none slips under its door
   for (const [wid, w] of Object.entries(F.idlew || {})) if (atWork && !w.hidden) objs.push({ d: w.c + w.r + 0.01, f: () => { // the people with no machine just now
@@ -5882,15 +5955,16 @@ function drawStatusStrip(needs) { // under the clock, one strip for this site: c
   if (!personIcon('mach', 0, sx[0] + 18, y + 30, 28)) sprite('walk0', sx[0] + 18, y + 28, 1.4, false, OP_PAL);
   text(miss ? 'Manca un lavoro' : `Squadra ${crewOf(F).length}/${staffCap(F)}`, sx[0] + (miss ? 88 : 96), y + 16, miss ? 14 : 15, miss ? '#ffb3a8' : '#ffe8d0');
   if (miss) { rrect(sx[0] + seg[0] - 20, y + 8, 16, 16, 8, '#d8433a', '#fff', 1.5); text('!', sx[0] + seg[0] - 12, y + 16, 11, '#fff'); }
-  btn(sx[0], y, seg[0], h, () => { sfx.click(); openPanel('crew'); }, 'crewChip');
+  const pd = SMALL() ? 14 : 0; // on a phone the strip's hit areas reach down over the world (taller to touch)
+  btn(sx[0], y, seg[0], h + pd, () => { sfx.click(); openPanel('crew'); }, 'crewChip');
   // bars
   rrect(sx[1] + 10, y + 10, 46, 12, 4, '#1b2229'); rrect(sx[1] + 10, y + 10, Math.max(0, 46 * tot / Math.max(1, cap)), 12, 4, low ? '#ff8a7a' : '#a7b0b8');
   text(ord ? `Barre ${fmt(tot)} +${fmt(ord)}` : `Barre ${fmt(tot)}/${fmt(cap)}`, sx[1] + 128, y + 16, 15, low ? '#ffb3a8' : '#e6e1d3');
-  btn(sx[1], y, seg[1], h, () => { sfx.click(); openPanel('office'); }, 'stockChip');
+  btn(sx[1], y, seg[1], h + pd, () => { sfx.click(); openPanel('office'); }, 'stockChip');
   // power
   poly([[sx[2] + 18, y + 5], [sx[2] + 12, y + 16], [sx[2] + 17, y + 16], [sx[2] + 14, y + 27], [sx[2] + 23, y + 13], [sx[2] + 18, y + 13], [sx[2] + 21, y + 5]], '#f2c230', '#2b2410', 1);
   text(`${used}/${pcap} kW`, sx[2] + 100, y + 16, 15, hot ? '#ffb3a8' : '#ffe8b0');
-  btn(sx[2], y, seg[2], h, () => { sfx.click(); openPanel('power'); }, 'powerChip');
+  btn(sx[2], y, seg[2], h + pd, () => { sfx.click(); openPanel('power'); }, 'powerChip');
 }
 // ---- Client jobs (commesse): offers that come in every morning; accept one and deliver its pieces for a big reward in coins and XP ----
 const BIG_CLIENT = 'Officine Di Giacopo';
@@ -5998,8 +6072,8 @@ function drawJobs(P, t) { // the jobs page of the office
     if (o.big) { rrect(x0 + w - 470, y + 9, 96, 16, 5, '#ffd34a'); text('GRANDE CLIENTE', x0 + w - 422, y + 17, 9, '#2b2410'); }
     { const inS = storedAll(jobKey(o)); if (inS) { rrect(x0 + w - 470, y + 28, 96, 15, 5, '#5bc7ff'); text(`${Math.min(inS, o.qty)} già in stock`, x0 + w - 422, y + 35, 9, '#14181c'); } }
     rrect(x0 + 12, y + 14, 22, 22, 4, matOf(o.mat).col, '#1b1b1b', 1);
-    text(`${o.qty} × ${o.name}`, x0 + 46, y + 17, 15, '#fff', 'left'); text(`${o.client} · ${matOf(o.mat).name} · ${seqNames(o.seq)}`, x0 + 46, y + 36, 11, o.big ? '#ffd34a' : '#b9c4ce', 'left');
-    if (!state.found.includes(jobKey(o))) { ctx.font = `bold 15px ${FONT}`; const nw = ctx.measureText(`${o.qty} × ${o.name}`).width; rrect(x0 + 54 + nw, y + 9, 66, 16, 5, '#5bc7ff'); text('pezzo nuovo', x0 + 87 + nw, y + 17, 9, '#14181c'); }
+    { const fresh = !state.found.includes(jobKey(o)), room = w - 490 - 46, nameW = room - (fresh ? 76 : 0), nm = `${o.qty} × ${o.name}`; scrollText(nm, x0 + 46, y + 17, nameW, 15, '#fff', 'left'); scrollText(`${o.client} · ${matOf(o.mat).name} · ${seqNames(o.seq)}`, x0 + 46, y + 36, room, 11, o.big ? '#ffd34a' : '#b9c4ce', 'left');
+      if (fresh) { const nw = Math.min(textWidth(nm, 15), nameW); rrect(x0 + 54 + nw, y + 9, 66, 16, 5, '#5bc7ff'); text('pezzo nuovo', x0 + 87 + nw, y + 17, 9, '#14181c'); } }
     coinIcon(x0 + w - 360, y + 25, 0.6); text(fmt(o.coins), x0 + w - 348, y + 25, 14, '#ffe08a', 'left'); text(`+${fmt(o.xp)} XP`, x0 + w - 280, y + 25, 13, '#5bc7ff', 'left');
     button('Accetta', x0 + w - 196, y + 9, 110, 32, () => acceptJob(o), { enabled: !full, size: 14, color: '#7ef0a0', name: 'accept' + i });
     button('Rifiuta', x0 + w - 80, y + 9, 70, 32, () => rejectJob(o), { size: 12, color: '#e6e1d3', name: 'reject' + i });
@@ -6030,8 +6104,8 @@ function drawSiteTabs(x, y, w, h) { // one tab per site: look at another factory
   state.buildings.forEach((b, i) => {
     const bx = x + i * (tw + 6), on = b === cur;
     rrect(bx, y, tw, h, 8, on ? '#5bc7ff' : 'rgba(255,255,255,0.08)', on ? '#fff' : '#3a4148', on ? 2 : 1.2);
-    ctx.font = `bold 12px ${FONT}`; text(ctx.measureText(b.name).width > tw - 12 ? b.name.split(' ')[0] : b.name, bx + tw / 2, y + h / 2, 12, on ? '#14283c' : '#fff');
-    btn(bx, y, tw, h, () => { state.whSite = b.id; state.storePage = 0; sfx.click(); }, 'whSite' + i);
+    scrollText(b.name, bx + tw / 2, y + h / 2, tw - 14, 12, on ? '#14283c' : '#fff'); // the whole name, sliding if it is long
+    const up = SMALL() ? 4 : 0; btn(bx, y - up, tw, h + up * 2, () => { state.whSite = b.id; state.storePage = 0; sfx.click(); }, 'whSite' + i); // on a phone a little taller to touch
   });
 }
 function storeToJob(b, key) { // the player sends pieces in stock to the job in progress that wants them
@@ -6079,11 +6153,11 @@ function drawOfficePanel(t) { // the office PCs: stock by material, then buy: pi
     const x = P.x + 24 + i * 200, on = tab === id;
     rrect(x, P.y + 70, 192, 34, 9, on ? '#f2c230' : 'rgba(255,255,255,0.08)', on ? '#7a5a10' : '#3a4148', on ? 2.5 : 1.5); text(lab, x + 96, P.y + 87, 15, on ? '#2b2410' : '#fff');
     if (id === 'jobs' && J.offers.length && !J.seen) { rrect(x + 174, P.y + 62, 22, 20, 10, '#d8433a', '#fff', 1.5); text('!', x + 185, P.y + 72, 12, '#fff'); }
-    btn(x, P.y + 70, 192, 34, () => { if (id === 'ledger') { openPanel('ledger'); sfx.click(); return; } state.officeTab = id; if (id === 'jobs') J.seen = true; sfx.click(); }, 'otab_' + id);
+    const up = SMALL() ? 4 : 0; btn(x, P.y + 70 - up, 192, 34 + up * 2, () => { if (id === 'ledger') { openPanel('ledger'); sfx.click(); return; } state.officeTab = id; if (id === 'jobs') J.seen = true; sfx.click(); }, 'otab_' + id);
   });
   if (tab === 'jobs') { J.seen = true; return drawJobs(P, t); }
   button('Pezzi finiti ▸ Magazzino', P.x + P.w - 254, P.y + 68, 230, 38, () => { state.panel = 'store'; sfx.click(); }, { color: '#7ef0a0', size: 13, name: 'toStore' });
-  if (many) { drawSiteTabs(P.x + 24, P.y + 112, P.w - 48, 30); P.y += 40; P.h -= 40; }
+  if (many) { const ex = SMALL() ? 8 : 0; drawSiteTabs(P.x + 24, P.y + 112 + ex, P.w - 48, 30); P.y += 40 + ex; P.h -= 40 + ex; } // on a phone the two rows of tabs get a little more air between them
   return drawCart(P, b, t); // one page: a row per material with how many to order, the supplier and automatic reordering
 }
 // ---- Ordine multiplo: several materials in one go; how many kinds grows with the site, how many bars with the warehouse
@@ -6301,18 +6375,19 @@ function drawClock(t) { // the time and date, a sun or moon, the stop button and
   else { ctx.beginPath(); ctx.ellipse(x + 20, cy, 8, 8, 0, 0, Math.PI * 2); ctx.fillStyle = '#e8e2c8'; ctx.fill(); ctx.beginPath(); ctx.ellipse(x + 24, cy - 3, 7, 7, 0, 0, Math.PI * 2); ctx.fillStyle = '#3a2416'; ctx.fill(); }
   text(clockText(), x + 66, cy, 18, off ? '#9fb3d6' : '#ffe8b0');
   text(stop ? 'Tempo fermo' : off ? 'Fuori turno · macchine ferme' : dateText(), x + 200, cy, 13, stop ? '#ffb3a8' : off ? '#9fb3d6' : '#ffe8b0');
-  btn(x, y, 300, 40, () => { sfx.click(); openPanel('calendar'); state.calMonth = 0; state.calPick = null; }, 'calendar'); // tap the date: the calendar
+  const ph = SMALL() ? 12 : 0; // on a phone the hit areas of the clock row reach up to the top edge of the screen (taller to touch, the picture does not change)
+  btn(x, y - ph, 300, 40 + ph, () => { sfx.click(); openPanel('calendar'); state.calMonth = 0; state.calPick = null; }, 'calendar'); // tap the date: the calendar
   const px = x + 306; // stop / go
   rrect(px, y, 50, 40, 8, stop ? '#ff8a7a' : HT().panel, stop ? '#7a2a20' : HT().edge, 2);
   if (stop) poly([[px + 19, cy - 9], [px + 34, cy], [px + 19, cy + 9]], '#2b2410');
   else { rrect(px + 17, cy - 9, 6, 18, 1, '#ffe8b0'); rrect(px + 27, cy - 9, 6, 18, 1, '#ffe8b0'); }
-  btn(px, y, 50, 40, toggleTime, 'timeStop');
+  btn(px, y - ph, 50, 40 + ph, toggleTime, 'timeStop');
   speeds().forEach((sp, i) => {
     const bx = px + 56 + i * 62, on = !stop && state.speed === sp;
     rrect(bx, y, 58, 40, 8, on ? HT().accent : HT().panel, on ? '#7a5a10' : HT().edge, 2);
     for (let k = 0; k <= i; k++) poly([[bx + 8 + k * 7, cy - 7], [bx + 15 + k * 7, cy], [bx + 8 + k * 7, cy + 7]], on ? '#2b2410' : '#ffe8b0');
     text(`x${sp}`, bx + 44, cy + 1, 13, on ? '#2b2410' : '#ffe8b0');
-    btn(bx, y, 58, 40, () => { state.speed = sp; state.timeStop = false; sfx.click(); if (sp > 1 && !state.toldFast) { state.toldFast = true; toast('Tempo veloce: durante il turno le macchine si guastano più spesso!', '#ffb35b'); } }, 'speed' + i);
+    btn(bx, y - ph, 58, 40 + ph, () => { state.speed = sp; state.timeStop = false; sfx.click(); if (sp > 1 && !state.toldFast) { state.toldFast = true; toast('Tempo veloce: durante il turno le macchine si guastano più spesso!', '#ffb35b'); } }, 'speed' + i);
   });
 }
 function dayPhase() { return state ? (state.t / tune.dayLength) % 1 : 0.1; } // 0 is 08:00
@@ -6531,14 +6606,14 @@ const scenes = {
     draw() {
       scenes.play.draw(); ui = { buttons: [], named: {} };
       ctx.fillStyle = 'rgba(10,14,20,0.7)'; ctx.fillRect(0, 0, W, H);
-      textO('Pausa', W / 2, 220, 64, '#f2c230');
-      text('La fabbrica è salvata automaticamente.', W / 2, 290, 20, '#e6e1d3');
-      button('Riprendi (P)', W / 2 - 150, 340, 300, 66, () => { scene = 'play'; confirmNew = 0; }, { size: 24, name: 'resume' });
-      button('Menu principale', W / 2 - 150, 424, 300, 54, () => { save(); state.panel = null; state.mg = null; SAVE_KEY = MAIN_KEY; scene = 'title'; confirmNew = 0; } /* the title then offers your real game, or the trial */, { size: 18, color: '#e6e1d3', name: 'mainMenu' });
-      button(confirmNew ? 'Sicuro? Tocca ancora' : 'Ricomincia da zero (N)', W / 2 - 150, 494, 300, 54, newGameFromPause, { size: 18, color: '#ff8a7a', name: 'restart' });
-      button('Salvataggio: copia o carica', W / 2 - 150, 560, 300, 44, openSaveBox, { size: 16, color: '#bfe3ff', name: 'saveBox' });
-      button('Guida video', W / 2 - 150, 612, 300, 44, openVideo, { size: 16, color: '#ffe08a', name: 'videoGuide' });
-      text(muted ? 'Audio: spento (M)' : 'Audio: acceso (M)', W / 2, 690, 16, '#cfd6dd');
+      textO('Pausa', W / 2, 140, 64, '#f2c230'); // the pause menu is kept above the bar of buttons at the bottom of the screen
+      text('La fabbrica è salvata automaticamente.', W / 2, 196, 20, '#e6e1d3');
+      button('Riprendi (P)', W / 2 - 150, 232, 300, 64, () => { scene = 'play'; confirmNew = 0; }, { size: 24, name: 'resume' });
+      button('Menu principale', W / 2 - 150, 308, 300, 54, () => { save(); state.panel = null; state.mg = null; SAVE_KEY = MAIN_KEY; scene = 'title'; confirmNew = 0; } /* the title then offers your real game, or the trial */, { size: 18, color: '#e6e1d3', name: 'mainMenu' });
+      button(confirmNew ? 'Sicuro? Tocca ancora' : 'Ricomincia da zero (N)', W / 2 - 150, 374, 300, 54, newGameFromPause, { size: 18, color: '#ff8a7a', name: 'restart' });
+      button('Salvataggio: copia o carica', W / 2 - 150, 440, 300, 48, openSaveBox, { size: 16, color: '#bfe3ff', name: 'saveBox' });
+      button('Guida video', W / 2 - 150, 496, 300, 48, openVideo, { size: 16, color: '#ffe08a', name: 'videoGuide' });
+      text(muted ? 'Audio: spento (M)' : 'Audio: acceso (M)', W / 2, 570, 16, '#cfd6dd');
     },
   },
 };
@@ -6566,12 +6641,12 @@ function startGame(cont) {
   if (!cont && hasSave()) { if (!confirmNew) { confirmNew = 1; return; } confirmNew = 0; wipeSave(); }
   reset(); state.introT = 0; scene = 'intro'; startAudio(); if (!storeGet(VIDEO_KEY)) openVideo();
 }
-function hitButtons(x, y) { // the top button under the finger; on a phone a small button also takes a tap that lands just beside it
+function pickButton(x, y) { // the button a tap at (x, y) means: the top one under the finger; on a phone a small button also takes a tap that lands just beside it (the nearest one when several do)
   const near = [], inside = b => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h; let cover = null;
   for (let i = ui.buttons.length - 1; i >= 0; i--) {
     const b = ui.buttons[i];
     if (b.w >= W && b.h >= H) { cover = b; break; } // a panel's backdrop: nothing below it can be touched
-    if (inside(b)) { b.fn(); return true; }
+    if (inside(b)) return b;
     near.push(b);
   }
   if (SMALL()) {
@@ -6581,11 +6656,11 @@ function hitButtons(x, y) { // the top button under the finger; on a phone a sma
       const dx = Math.max(b.x - x, 0, x - b.x - b.w), dy = Math.max(b.y - y, 0, y - b.y - b.h);
       if (dx <= px && dy <= py && dx + dy < bd) { bd = dx + dy; best = b; }
     }
-    if (best) { best.fn(); return true; }
+    if (best) return best;
   }
-  if (cover && inside(cover)) { cover.fn(); return true; }
-  return false;
+  return cover && inside(cover) ? cover : null;
 }
+function hitButtons(x, y) { const b = pickButton(x, y); if (!b) return false; b.fn(); return true; }
 
 // ---- Loop: fixed step, frame time clamped ---------------------------------------------
 function step() {

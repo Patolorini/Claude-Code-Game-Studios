@@ -276,3 +276,13 @@ Nessun fallimento *(you said)*. La sfida è di ottimizzazione: verso il 3°-5° 
 (After play) Città: sulle fabbriche solo il nome (verde dove sei), via "sei qui", "tocca per entrare" e la riga in alto (iterazione 148).
 
 (After play) Città: il tocco su una fabbrica entra sempre, anche sul retro del tetto, sulle pareti e sull'insegna (iterazione 149).
+
+(After play) Telefono: pulsanti più facili da toccare (aree sensibili più grandi in HUD, linguette, zoom; versione delle macchine come freccia indietro/avanti), verificato su 23 gruppi di telefoni dal 2015 (iterazione 151).
+
+(After play) Negozio rifatto: ogni scheda ha lo stesso ordine (immagine, nome, cosa fa, versione con frecce, numeri in tabella, prezzo, Compra); la versione non copre più il prezzo (iterazione 152).
+
+(After play) Animazioni di tecnici e informatici al lavoro (dal branch funny-brown) e rack ruotabili di 90 gradi con le nuove immagini SpriteCook (iterazione 153).
+
+(After play) Menu e schermata principale rivisti: i testi troppo lunghi non si accorciano più ma scorrono dentro la casella; nomi interi delle macchine; menu pausa alzato (iterazione 154).
+
+(After play) Nuove icone degli attrezzi dei minigiochi (chiave dinamometrica, crimpatrice, tester) dal branch funny-brown, disegnate in codice (iterazione 155).
