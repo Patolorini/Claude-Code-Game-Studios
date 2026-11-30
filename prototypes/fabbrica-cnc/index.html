@@ -614,13 +614,13 @@ function openVideo() { // the short tutorial video over the game: a real page el
   wrap.id = 'videoBox';
   const v = document.createElement('video'); v.src = VIDEO_SRC; v.controls = true; v.autoplay = true; v.muted = true; v.playsInline = true; v.preload = 'auto'; v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', '');
   v.style.cssText = 'max-width:96vw;max-height:76vh;border-radius:12px;border:3px solid #f2c230;background:#000;';
-  const msg = el('div', 'min-height:24px;margin-top:10px;font-size:16px;color:#bfe3ff;text-align:center;', 'Guida di Workline Factory: dura 35 secondi');
+  const msg = el('div', 'min-height:24px;margin-top:10px;font-size:16px;color:#bfe3ff;text-align:center;', 'Guida di Workline Factory: dura 1 minuto');
   v.addEventListener('error', () => { msg.textContent = 'Il video non si carica: puoi giocare lo stesso e riprovare dal menu'; msg.style.color = '#ffb3a8'; });
   v.addEventListener('ended', () => { msg.textContent = 'Fine della guida: chiudi per giocare'; msg.style.color = '#7ef0a0'; });
   const btnCss = 'min-height:48px;padding:0 22px;margin:8px 8px 0 0;border-radius:10px;border:2px solid #8a6a10;background:#f2c230;color:#2b2b2b;font:bold 17px ' + FONT + ';';
   const row = el('div', 'margin-top:4px;');
   const b1 = el('button', btnCss, 'Chiudi'); b1.onclick = closeVideo; row.appendChild(b1);
-  const b2 = el('button', btnCss.replace('#f2c230', '#e6e1d3'), 'Ricomincia'); b2.onclick = () => { try { v.currentTime = 0; v.play(); } catch (_) { /* the controls do it */ } msg.textContent = 'Guida di Workline Factory: dura 35 secondi'; msg.style.color = '#bfe3ff'; }; row.appendChild(b2);
+  const b2 = el('button', btnCss.replace('#f2c230', '#e6e1d3'), 'Ricomincia'); b2.onclick = () => { try { v.currentTime = 0; v.play(); } catch (_) { /* the controls do it */ } msg.textContent = 'Guida di Workline Factory: dura 1 minuto'; msg.style.color = '#bfe3ff'; }; row.appendChild(b2);
   wrap.appendChild(v); wrap.appendChild(msg); wrap.appendChild(row); document.body.appendChild(wrap);
   try { const pr = v.play(); if (pr && pr.catch) pr.catch(() => { msg.textContent = 'Tocca play per vedere la guida'; }); } catch (_) { /* the controls start it */ }
 }
@@ -702,9 +702,21 @@ function toCell(sx, sy) {
   const [wx, wy] = toWorld(sx, sy);
   return [(wx / (TW / 2) + wy / (TH / 2)) / 2, (wy / (TH / 2) - wx / (TW / 2)) / 2];
 }
-function setZoom(z) { const [a, b] = state && state.town ? [tune.townZoomMin, tune.townZoomMax] : [tune.zoomMin, tune.zoomMax]; cam.zoom = Math.max(a, Math.min(b, z)); clampCam(); }
+function townFitZoom() { const bb = townCamBox(), x0 = iso(bb.c0, bb.r1)[0], x1 = iso(bb.c1, bb.r0)[0], y0 = iso(bb.c0, bb.r0)[1], y1 = iso(bb.c1, bb.r1)[1]; return Math.max(tune.townZoomMin, Math.min(W / (x1 - x0), (H - 100) / (y1 - y0))); } // the zoom at which the five factories just fit the screen: the farthest the city camera goes
+function setZoom(z) { const [a, b] = state && state.town ? [townFitZoom(), tune.townZoomMax] : [tune.zoomMin, tune.zoomMax]; cam.zoom = Math.max(a, Math.min(b, z)); clampCam(); }
+let CAMBOX = { k: '', bb: null };
+function townCamBox() { // the camera in the city stays on the factories: the box of the five sites, a small margin all round
+  const k = 'm' + tune.townCamMargin; if (CAMBOX.k === k) return CAMBOX.bb;
+  let c0 = 1e9, r0 = 1e9, c1 = -1e9, r1 = -1e9;
+  for (const o of TIERS.map(T => T.site)) { c0 = Math.min(c0, o.c); r0 = Math.min(r0, o.r); c1 = Math.max(c1, o.c + o.w); r1 = Math.max(r1, o.r + o.h); }
+  const M = tune.townCamMargin; CAMBOX = { k, bb: { c0: c0 - M, r0: r0 - M, c1: c1 + M, r1: r1 + M } }; return CAMBOX.bb;
+}
 function clampCam() {
-  const bb = state && state.town ? { c0: -OUT, r0: -OUT, c1: TOWN.c + OUT, r1: TOWN.r + OUT } : F ? bboxOf(shellKeys(F)) : { c0: 0, r0: 0, c1: WORLD().c, r1: WORLD().r };
+  if (state && state.town) { // fixed on the factories: when the whole box fits the screen the view sits in the middle of it (no moving about); zoomed in, the view moves only inside the box
+    const bb = townCamBox(), x0 = iso(bb.c0, bb.r1)[0], x1 = iso(bb.c1, bb.r0)[0], y0 = iso(bb.c0, bb.r0)[1], y1 = iso(bb.c1, bb.r1)[1], hw = W / 2 / cam.zoom, hh = (H / 2 - 50) / cam.zoom;
+    cam.x = x1 - x0 <= 2 * hw ? (x0 + x1) / 2 : Math.max(x0 + hw, Math.min(x1 - hw, cam.x)); cam.y = y1 - y0 <= 2 * hh ? (y0 + y1) / 2 : Math.max(y0 + hh, Math.min(y1 - hh, cam.y)); return;
+  }
+  const bb =  F ? bboxOf(shellKeys(F)) : { c0: 0, r0: 0, c1: WORLD().c, r1: WORLD().r };
   const xs = [iso(bb.c0, bb.r1)[0], iso(bb.c1, bb.r0)[0]], ys = [iso(bb.c0, bb.r0)[1], iso(bb.c1, bb.r1)[1]];
   cam.x = Math.max(xs[0] - 160, Math.min(xs[1] + 160, cam.x)); cam.y = Math.max(ys[0] - 160, Math.min(ys[1] + 100, cam.y));
 }
@@ -2348,7 +2360,10 @@ function checkGoals() {
   }
 }
 function showBanner(title, sub, col) { if (state.skip) return; state.banner = { title, sub, col, life: 3.2 }; }
-function toast(msg, col = '#fff') { state.toasts.push({ msg, col, life: 3 }); if (state.toasts.length > 3) state.toasts.shift(); }
+function toast(msg, col = '#fff') { // short messages come one at a time: the same words again only renew the one waiting; at most three wait, the oldest waiting one goes first
+  const same = state.toasts.find(tt => tt.msg === msg); if (same) { same.life = Math.max(same.life, 2.4); return; }
+  state.toasts.push({ msg, col, life: 2.4 }); if (state.toasts.length > 3) state.toasts.splice(1, 1);
+}
 function incomePerMin() {
   const cut = state.t - 30; state.incomeLog = state.incomeLog.filter(e => e[0] >= cut);
   const span = Math.max(10, Math.min(30, state.t));
@@ -3043,6 +3058,10 @@ function panelFrame(title, w, h, onClose) {
   rrect(x + 3, y + 3, w - 6, 54, 15, T.head);
   for (let i = 0; i < w - 40; i += 24) { ctx.fillStyle = (i / 24) % 2 ? '#2b2b2b' : T.accent; ctx.fillRect(x + 20 + i, y + 57, 24, 5); }
   text(title, x + w / 2, y + 31, 28, '#fff');
+  if (onClose && NAV_PANELS.has(state.panel) && panelStack.length) { // the way back: to the window you came from
+    rrect(x + 12, y + 10, 46, 40, 10, '#2f6fb0', '#183a5c', 2); line([x + 43, y + 20], [x + 27, y + 30], '#fff', 4); line([x + 27, y + 30], [x + 43, y + 40], '#fff', 4);
+    btn(x + 6, y + 4, 58, 52, () => { sfx.click(); panelBack(); }, 'back');
+  }
   if (onClose) {
     const cx = x + w - 52, cy = y + 10;
     rrect(cx, cy, 40, 40, 10, '#d8433a', '#7a2620', 2);
@@ -3135,7 +3154,7 @@ function drawHUD(t) { // top: money · time · level and goal; bottom: one bar o
   text(maxed ? `${fmt(state.xp)} XP` : `${fmt(state.xp - cur)} / ${fmt(nxt - cur)} XP`, LX + 163, 55, 13, '#fff');
   drawGoalChip(t, LX);
   if (!F) return drawWorldHUDBottom(t);
-  if (state.town) hint('Trascina per guardarti intorno · tocca una tua fabbrica per entrarci');
+  /* the city shows no hint line: the camera is fixed on the factories and a name is enough */
   drawBottomBar(t);
 }
 const BAR_H = 100;
@@ -3235,6 +3254,18 @@ function drawGoalChip(t, LX) { // a small button under the level; tap it to read
   btn(bx, y + 40, bw, 22 + lines * 22, () => { state.goalOpen = false; sfx.click(); });
 }
 function openPanel(id) { if (id === 'store') state.storeSeen = true; state.supMat = null; state.fromSchema = false; if (id === 'store' || id === 'office') state.whSite = F ? F.id : null; if (id === 'crew') { state.crewSite = F ? F.id : null; state.movePick = null; state.jobPick = null; } if (id === 'skills') { state.webView = 'map'; state.webPan = { x: 0, y: 0 }; } state.panel = id; state.placing = null; state.tool = null; state.demo = null; state.wtool = null; state.wplacing = null; }
+
+/* back through the menus: a window opened from another one (Ufficio > Magazzino, Schema > Ricette, ...) remembers where it came from; the arrow at the top left of the window, and Esc, go back one step, the red cross closes everything */
+const NAV_PANELS = new Set(['store', 'office', 'recipes', 'schema', 'skills', 'tools', 'crew', 'shop', 'ledger', 'power', 'calendar']);
+let panelStack = [], lastPanel = null, goingBack = false;
+function trackPanels() { // called every frame of play: sees which window is open now and keeps the way back
+  const p = state.panel; if (p === lastPanel) return;
+  if (!p || !NAV_PANELS.has(p)) panelStack.length = 0;
+  else if (goingBack) { /* the stack was already popped */ }
+  else if (lastPanel && NAV_PANELS.has(lastPanel)) { const k = panelStack.indexOf(p); if (k >= 0) panelStack.length = k; else { panelStack.push(lastPanel); if (panelStack.length > 6) panelStack.shift(); } }
+  goingBack = false; lastPanel = p;
+}
+function panelBack() { const prev = panelStack.pop(); if (!prev) return false; goingBack = true; openPanel(prev); return true; }
 const fitMemo = { k: null, v: {} };
 function fitsSomewhere(tp, mk) { // is there a free spot for this footprint in the site you are in? (worked out once per site layout)
   const k = F.id + ':' + Object.keys(F.grid).length + ':' + F.machines.map(m => m.c + ',' + m.r + ',' + (m.mk || 1) + ',' + (m.dir || 0)).join(';');
@@ -4530,7 +4561,8 @@ function drawTunnelHill(t) { // a wooded hill at the edge of the map; the rails 
   for (let i = 0; i < 6; i++) { const a = Math.PI + i * Math.PI / 5; ctx.fillStyle = 'rgba(40,36,30,0.6)'; ctx.fillRect(m[0] - 2 + Math.cos(a - 0.45) * 18 - 1, m[1] - 10 + Math.sin(a - 0.45) * 19, 2, 2); }
 }
 // The countryside round the town: fields, farms, woods and hamlets, so the land goes on to the horizon.
-const OUT = 18;
+const OUT = 18; // the camera's limit round the town, in cells
+const CX = 70; // how far the country is drawn: well past the camera's limit, so the view zoomed out never meets the end of the world
 let COUNTRY = null;
 function riverLine(c) { // where the river's centre runs at column c (the river flows west to east): the edge of the world lies just past its far bank
   const R = TOWN_L ? TOWN_L.river : spline(jitter(RIVER, 97, 1.6), 0.25); let best = null;
@@ -4540,8 +4572,8 @@ function riverLine(c) { // where the river's centre runs at column c (the river 
 const beyondRiver = (c, r, m = 0) => r > riverLine(c) - RIVER_W - m; // on the river or past it: nothing grows or stands there
 function roadLen(a, ux, uy) { // how far a dirt road runs out from the town: to the edge of the world, or to just short of the river bank
   const R = TOWN_L ? TOWN_L.river : spline(jitter(RIVER, 97, 1.6), 0.25);
-  for (let k = 0; k < OUT + 2; k += 0.5) { const c = a[0] + ux * k, r = a[1] + uy * k; if (R.some(q => Math.abs(q[0] - c) < 3 && Math.hypot(q[0] - c, q[1] - r) < RIVER_W + 1.3)) return Math.max(0, k - 0.5); }
-  return OUT + 2;
+  for (let k = 0; k < CX + 2; k += 0.5) { const c = a[0] + ux * k, r = a[1] + uy * k; if (R.some(q => Math.abs(q[0] - c) < 3 && Math.hypot(q[0] - c, q[1] - r) < RIVER_W + 1.3)) return Math.max(0, k - 0.5); }
+  return CX + 2;
 }
 function leadsOut(a, dx, dy) { // a street end on the edge of town that carries on into the country: it must head away from the town, never back across it
   const out = a[0] <= 0 && dx < 0 || a[0] >= TOWN.c && dx > 0 || a[1] <= 0 && dy < 0 || a[1] >= TOWN.r && dy > 0;
@@ -4559,9 +4591,11 @@ function countryLayout() {
   const inTown = (c, r, w, h) => c + w > -1 && c < TOWN.c + 1 && r + h > -1 && r < TOWN.r + 1;
   const fields = [], farms = [], woods = [], hamlets = [], roads = [];
   const crops = ['#d8c070', '#cdb460', '#7ab84a', '#8cc45a', '#9a7a52', '#8a6a44', '#e8c84a', '#a890c8'];
-  for (let gc = -OUT; gc < TOWN.c + OUT; gc += 6) for (let gr = -OUT; gr < TOWN.r + OUT; gr += 5) {
+  const forestPts = []; // dense woods in whole blocks of the country, drawn with the ground (hundreds of trees cost nothing a frame)
+  for (let gc = -CX; gc < TOWN.c + CX; gc += 6) for (let gr = -CX; gr < TOWN.r + CX; gr += 5) {
     const h = hash(gc + 100, gr + 100), c = gc, r = gr, w = 5, hh = 4; // a patchwork like real farmland: fields side by side on a grid, a one-cell lane of hedge and verge between them
     if (inTown(c, r, w, hh) || blocks({ c, r, w, h: hh }, RESERVED()) || blocks({ c, r, w, h: hh }, [{ c: TOWN.c - 2, r: RAIL_R - 1.5, w: OUT + 14, h: 3 }, { c: RAIL_E() - 4, r: RAIL_R - 3, w: 20, h: 6 }])) continue;
+    if (hash(Math.floor(gc / 12) + 300, Math.floor(gr / 10) + 300) % 3 === 0) { for (let k = 0; k < 46; k++) { const hk = hash(gc * 7 + k * 13, gr * 11 + k * 5); forestPts.push([c + 0.2 + (hk % 46) / 10, r + 0.2 + ((hk >> 4) % 36) / 10]); } continue; } // a forest block
     const roll = (h >> 3) % 10;
     if (roll < 7) fields.push({ c, r, w, h: hh, col: crops[h % crops.length], rows: (h >> 5) % 2 });
     else if (roll < 8) for (let k = 0; k < 9; k++) { const hk = hash(gc * 3 + k, gr * 5 + k); woods.push([c + (hk % 50) / 10, r + ((hk >> 3) % 40) / 10]); }
@@ -4574,20 +4608,26 @@ function countryLayout() {
       const [a, b] = end, dx = a[0] - b[0], dy = a[1] - b[1], L = Math.hypot(dx, dy) || 1;
       if (!leadsOut(a, dx, dy)) continue;
       roads.push({ from: a, dir: [dx / L, dy / L], len: roadLen(a, dx / L, dy / L) }); // (countryRoadPts() works out the same roads for the town, so nothing is built on them)
-      for (let k = 4; k < Math.min(OUT - 2, roadLen(a, dx / L, dy / L) - 1); k += 5) { /* hamlets along the road, never past its end */ const hk = hash(Math.round(a[0] * 3 + k), Math.round(a[1] * 3)), hc = a[0] + dx / L * k + (hk % 2 ? 0.9 : -2.9), hr = a[1] + dy / L * k + ((hk >> 2) % 2 ? 0.9 : -2.9); if (hk % 2 && !blocks({ c: hc, r: hr, w: 2, h: 2 }, RESERVED())) hamlets.push({ c: a[0] + dx / L * k + (hk % 2 ? 0.9 : -2.9), r: a[1] + dy / L * k + ((hk >> 2) % 2 ? 0.9 : -2.9), k: hk }); }
+      for (let k = 4; k < Math.min(CX - 2, roadLen(a, dx / L, dy / L) - 1); k += 3) { /* hamlets along the road, never past its end */ const hk = hash(Math.round(a[0] * 3 + k), Math.round(a[1] * 3)), hc = a[0] + dx / L * k + (hk % 2 ? 0.9 : -2.9), hr = a[1] + dy / L * k + ((hk >> 2) % 2 ? 0.9 : -2.9); if (hk % 3 && !blocks({ c: hc, r: hr, w: 2, h: 2 }, RESERVED())) hamlets.push({ c: a[0] + dx / L * k + (hk % 2 ? 0.9 : -2.9), r: a[1] + dy / L * k + ((hk >> 2) % 2 ? 0.9 : -2.9), k: hk }); }
     }
+  }
+  { // ring roads round the town, well out in the country: the streets carry on into a network, with houses along it
+    const rings = []; for (const rr of [-52, -32, -14, 52, 66, 84]) rings.push({ from: [-CX - 10, rr], dir: [1, 0], len: TOWN.c + 2 * CX + 20 }); for (const cc of [-52, -32, -19, 80, 100]) rings.push({ from: [cc, -CX - 10], dir: [0, 1], len: TOWN.r + 2 * CX + 20 });
+    for (const rg of rings) { roads.push(rg); for (let k = 3; k < rg.len - 3; k += 4) { const hk = hash(Math.round(rg.from[0] * 3 + rg.from[1] * 5 + k), 17); if (hk % 3 === 0) continue; const side = hk % 2 ? 1.0 : -3.0, hc = rg.from[0] + rg.dir[0] * k + (rg.dir[0] ? 0 : side), hr = rg.from[1] + rg.dir[1] * k + (rg.dir[1] ? 0 : side); if (hc > -CX && hc < TOWN.c + CX - 2 && hr > -CX && hr < TOWN.r + CX - 2 && !blocks({ c: hc, r: hr, w: 2, h: 2 }, RESERVED())) hamlets.push({ c: hc, r: hr, k: hk }); } }
   }
   // nothing in the river or on a road: farms, hamlets, fields and woods that would stand in them are left out
   const L = townLayout(), roadPts = [];
-  for (const rd of roads) for (let k = 0; k < (rd.len ?? OUT + 2); k += 0.5) roadPts.push([rd.from[0] + rd.dir[0] * k, rd.from[1] + rd.dir[1] * k]);
+  for (const rd of roads) for (let k = 0; k < (rd.len ?? CX + 2); k += 0.5) roadPts.push([rd.from[0] + rd.dir[0] * k, rd.from[1] + rd.dir[1] * k]);
   const drivePts = L.drives.flatMap(d => d.pts.filter((q, i) => i % 2 === 0)); // nor on a driveway
-  let clear = x => !L.river.some(q => rectDist(q, x) < RIVER_W + 0.4) && !roadPts.some(q => rectDist(q, x) < 0.8) && !drivePts.some(q => rectDist(q, x) < 0.6) && !(x.c + x.w > RAIL_W - 1 && x.r < RAIL_R + 1.2 && x.r + x.h > RAIL_R - 1.2); // nothing on the railway either
+  const gridOf = pts => { const m = new Map(); for (const q of pts) { const k = (Math.floor(q[0] / 3) + 200) * 1024 + Math.floor(q[1] / 3) + 200; const l = m.get(k); if (l) l.push(q); else m.set(k, [q]); } return m; }, riverG = gridOf(L.river), roadG = gridOf(roadPts), driveG = gridOf(drivePts);
+  const nearAny = (m, x, d) => { const c0 = Math.floor((x.c - d) / 3) + 200, c1 = Math.floor((x.c + x.w + d) / 3) + 200, r0 = Math.floor((x.r - d) / 3) + 200, r1 = Math.floor((x.r + x.h + d) / 3) + 200; for (let a = c0; a <= c1; a++) for (let b = r0; b <= r1; b++) { const l = m.get(a * 1024 + b); if (l) for (const q of l) if (rectDist(q, x) < d) return true; } return false; }; // the points of a line kept in a grid: a rectangle asks only its own neighbourhood (the country has hundreds of rectangles and thousands of points)
+  let clear = x => !nearAny(riverG, x, RIVER_W + 0.4) && !nearAny(roadG, x, 0.8) && !nearAny(driveG, x, 0.6) && !(x.c + x.w > RAIL_W - 1 && x.r < RAIL_R + 1.2 && x.r + x.h > RAIL_R - 1.2); // nothing on the railway either
   const keep = (arr, rect) => { const ok = arr.filter(o => clear(rect(o))); arr.length = 0; arr.push(...ok); };
   const park = L.sheds.filter(o => ['works', 'saw', 'gantry', 'lot'].includes(o.kind)), parkSt = L.streets.slice(STREETS.length - 3).flatMap(st => st.pts);
   const inPark = x => park.some(o => x.c < o.c + o.w + 1 && x.c + x.w > o.c - 1 && x.r < o.r + o.h + 1 && x.r + x.h > o.r - 1) || parkSt.some(q => rectDist(q, x) < 1.3); // the industrial park's warehouses and streets
   { const c0 = clear; clear = x => c0(x) && !inPark(x); }
   keep(fields, f => f); keep(farms, f => ({ c: f.c - 1, r: f.r, w: 5.6, h: 4.2 })); keep(hamlets, h => ({ c: h.c, r: h.r, w: 2, h: 2 }));
-  { const past = (x) => [[x.c, x.r + x.h], [x.c + x.w, x.r + x.h], [x.c + x.w / 2, x.r + x.h]].some(([c, r]) => beyondRiver(c, r, 0.6)); for (const [arr, rect] of [[fields, f => f], [farms, f => ({ c: f.c - 1, r: f.r, w: 5.6, h: 4.2 })], [hamlets, h => ({ c: h.c, r: h.r, w: 2, h: 2 })], [woods, ([c, r]) => ({ c: c - 0.3, r: r - 0.3, w: 0.6, h: 0.6 })]]) { const ok = arr.filter(o => !past(rect(o))); arr.length = 0; arr.push(...ok); } } // the river is the end of the world: nothing on it or past it
+  /* the far bank of the river is land too: fields, farms, woods and houses stand there like anywhere else */
   { // like solid things: farms first, then hamlets, then fields; each keeps a strip of verge from everything already there, the town's buildings included
     const taken = L.houses.concat(L.sheds, L.big, RESERVED(), PARKS, GROWTH).map(o => ({ c: o.c, r: o.r, w: o.w, h: o.h }));
     const free = (x, g) => !taken.some(o => x.c < o.c + o.w + g && x.c + x.w > o.c - g && x.r < o.r + o.h + g && x.r + x.h > o.r - g);
@@ -4596,7 +4636,9 @@ function countryLayout() {
   } keep(woods, ([c, r]) => ({ c: c - 0.3, r: r - 0.3, w: 0.6, h: 0.6 }));
   { const homes = farms.map(f => ({ c: f.c - 1, r: f.r, w: 5.6, h: 4.2 })).concat(hamlets.map(h => ({ c: h.c, r: h.r, w: 2, h: 2 }))); const ok = woods.filter(([x, y]) => !homes.concat(RESERVED()).some(o => x > o.c - 1.4 && x < o.c + o.w + 0.5 && y > o.r - 1.4 && y < o.r + o.h + 0.5)); woods.length = 0; woods.push(...ok); } // no wood growing through a farmhouse
   for (let i = hamlets.length - 1; i >= 0; i--) { const a = hamlets[i]; if (hamlets.some((b, j) => j < i && Math.abs(a.c - b.c) < 2.6 && Math.abs(a.r - b.r) < 2.6) || farms.some(f => a.c > f.c - 3 && a.c < f.c + 5.6 && a.r > f.r - 3 && a.r < f.r + 4.2) || fields.some(f => a.c + 2 > f.c && a.c < f.c + f.w && a.r + 2 > f.r && a.r < f.r + f.h)) hamlets.splice(i, 1); } // houses never on top of each other, a farm or a field
-  COUNTRY = { fields, farms, woods, hamlets, roads, roadPts }; return COUNTRY;
+  const forest = forestPts.filter(([c, r]) => clear({ c: c - 0.3, r: r - 0.3, w: 0.6, h: 0.6 }) && !fields.some(f => c > f.c - 0.3 && c < f.c + f.w + 0.3 && r > f.r - 0.3 && r < f.r + f.h + 0.3) && !farms.some(f => c > f.c - 2.2 && c < f.c + 5.2 && r > f.r - 1.6 && r < f.r + 4.6) && !hamlets.some(h => c > h.c - 1.4 && c < h.c + 3.4 && r > h.r - 1.4 && r < h.r + 3.4) && !L.houses.concat(L.sheds, L.big, RESERVED(), PARKS, GROWTH).some(o => c > o.c - 1 && c < o.c + o.w + 1 && r > o.r - 1 && r < o.r + o.h + 1)).sort((p, q) => p[0] + p[1] - q[0] - q[1]);
+  const solids = L.houses.concat(L.sheds, L.big, RESERVED(), PARKS, GROWTH).map(o => ({ c: o.c, r: o.r, w: o.w, h: o.h })); // what a road must never run under (the stadium, the factories, houses)
+  COUNTRY = { fields, farms, woods, hamlets, roads, roadPts, forest, solids }; return COUNTRY;
 }
 function drawTreeFlat(c, r) { // a cheap tree for the far distance
   const p = iso(c, r, 0), h = hash(Math.round(c * 10), Math.round(r * 10));
@@ -4608,23 +4650,46 @@ function drawTreeFlat(c, r) { // a cheap tree for the far distance
 let CRL_MEMO = null;
 function countryRoadLines() { // the country roads as lines of points (in town cells) out to the edge of the world, broken where the river runs (worked out once per world)
   const L = townLayout(), C = countryLayout(); if (CRL_MEMO && CRL_MEMO.L === L && CRL_MEMO.C === C) return CRL_MEMO.out; const out = []; CRL_MEMO = { L, C, out };
-  for (const rd of countryLayout().roads) { let cur = []; for (let k = 0; k <= (rd.len ?? OUT + 2); k += 0.25) { const c = rd.from[0] + rd.dir[0] * k, r = rd.from[1] + rd.dir[1] * k; if (L.river.some(q => Math.abs(q[0] - c) < 1.6 && Math.hypot(q[0] - c, q[1] - r) < 1.2)) { if (cur.length > 1) out.push(cur); cur = []; continue; } cur.push([c, r]); } if (cur.length > 1) out.push(cur); }
+  for (const rd of countryLayout().roads) { let cur = []; for (let k = 0; k <= (rd.len ?? CX + 2); k += 0.25) { const c = rd.from[0] + rd.dir[0] * k, r = rd.from[1] + rd.dir[1] * k; if (L.river.some(q => Math.abs(q[0] - c) < 1.6 && Math.hypot(q[0] - c, q[1] - r) < 1.2) || C.solids.some(o => c > o.c - 0.2 && c < o.c + o.w + 0.2 && r > o.r - 0.2 && r < o.r + o.h + 0.2)) { if (cur.length > 1) out.push(cur); cur = []; continue; } cur.push([c, r]); } if (cur.length > 1) out.push(cur); }
   return out;
 }
+let CHUNK_MEMO = null;
+function visibleChunks(lines) { // the country roads cut into short pieces with a box each: only the pieces near what is being drawn are walked (the roads run for hundreds of cells)
+  if (!CHUNK_MEMO || CHUNK_MEMO.src !== lines) { const ch = []; for (const pts of lines) for (let i = 0; i < pts.length; i += 40) { const part = pts.slice(Math.max(0, i - 1), i + 41); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const q of part) { const p = iso(q[0], q[1], 0); x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); } ch.push({ part, x0, x1, y0, y1 }); } CHUNK_MEMO = { src: lines, ch }; }
+  if (!VIEWBOX) return lines; const V = VIEWBOX, out = []; for (const c of CHUNK_MEMO.ch) if (c.x1 > V[0] - 40 && c.x0 < V[2] + 40 && c.y1 > V[1] - 40 && c.y0 < V[3] + 40) out.push(c.part); return out;
+}
 function drawCountryGround(t) {
-  const C = countryLayout();
-  for (const f of C.fields) { const ft = FIELD_TEX[f.col] && tex(FIELD_TEX[f.col]); if (ft) { poly(qT(f.c, f.r, f.c + f.w, f.r + f.h, 0.1), ft, '#4a6a30', 3); poly(qT(f.c - 0.06, f.r - 0.06, f.c + f.w + 0.06, f.r + f.h + 0.06, 0.05), null, 'rgba(40,70,30,0.6)', 1.5); } } // fields with their crops, edged by a hedge line
-  for (const f of C.fields) {
+  const C = countryLayout(), seen = f => { if (!VIEWBOX) return true; const a = iso(f.c, f.r, 0), b = iso(f.c + f.w, f.r + f.h, 0), c2 = iso(f.c + f.w, f.r, 0), d = iso(f.c, f.r + f.h, 0); return Math.max(a[0], b[0], c2[0], d[0]) > VIEWBOX[0] && Math.min(a[0], b[0], c2[0], d[0]) < VIEWBOX[2] && Math.max(a[1], b[1], c2[1], d[1]) > VIEWBOX[1] && Math.min(a[1], b[1], c2[1], d[1]) < VIEWBOX[3]; };
+  const fields = C.fields.filter(seen);
+  for (const f of fields) { const ft = FIELD_TEX[f.col] && tex(FIELD_TEX[f.col]); if (ft) { poly(qT(f.c, f.r, f.c + f.w, f.r + f.h, 0.1), ft, '#4a6a30', 3); poly(qT(f.c - 0.06, f.r - 0.06, f.c + f.w + 0.06, f.r + f.h + 0.06, 0.05), null, 'rgba(40,70,30,0.6)', 1.5); } } // fields with their crops, edged by a hedge line
+  for (const f of fields) {
     if (FIELD_TEX[f.col] && tex(FIELD_TEX[f.col])) continue;
     poly(qT(f.c, f.r, f.c + f.w, f.r + f.h, 0.1), f.col, '#3f6a2a', 2);
     if (f.rows < 2 && !CHEAP) for (let u = 0.3; u < (f.rows ? f.w : f.h); u += 0.4) { if (f.rows) line(iso(f.c + u, f.r + 0.1, 0.2), iso(f.c + u, f.r + f.h - 0.1, 0.2), 'rgba(60,40,20,0.25)', 1); else line(iso(f.c + 0.1, f.r + u, 0.2), iso(f.c + f.w - 0.1, f.r + u, 0.2), 'rgba(60,40,20,0.25)', 1); }
   }
 }
+function onScreenCell(c, r, pad = 140) { const p = iso(c, r, 0), x = (p[0] - cam.x) * cam.zoom + W / 2, y = (p[1] - cam.y) * cam.zoom + H / 2; return x > -pad && x < W + pad && y > -pad - 120 && y < H + pad; } // is this cell near the screen? (the country has hundreds of things: only those in view are drawn)
+function countryCars(t, objs) { // cars on the country roads: the same little cars as the town's, only the ones in view
+  const C = countryLayout(), L = townLayout(), cols = ['#d8433a', '#3d8fd6', '#f2c230', '#e8e2d4', '#4caf6a', '#8a5cd0'], bridges = townBridges();
+  C.roads.forEach((rd, ri) => {
+    const len = rd.len ?? CX + 2, n = Math.max(3, Math.round(len / 14)), sp = 0.9 + (ri % 5) * 0.25; // cells a second
+    for (let i = 0; i < n; i++) {
+      const back = (i + ri) % 2 === 1, u = (((t * sp / len) + i / n + ri * 0.137) % 1), k = (back ? 1 - u : u) * len, c = rd.from[0] + rd.dir[0] * k, r = rd.from[1] + rd.dir[1] * k;
+      if (!onScreenCell(c, r, 60)) continue;
+      if (riverDist(L, c, r) < RIVER_W + 1.1 && !bridges.some(b => Math.hypot(b.c - c, b.r - r) < 2.4)) continue; // not into the water
+      if (C.solids.some(o => c > o.c - 0.3 && c < o.c + o.w + 0.3 && r > o.r - 0.3 && r < o.r + o.h + 0.3)) continue; // nor under a building
+      const sg = back ? -1 : 1, along = Math.abs(rd.dir[0]) > Math.abs(rd.dir[1]), side = back ? -0.18 : 0.18, cc = c + (along ? 0 : side), rr = r + (along ? side : 0), col = cols[(ri * 3 + i) % cols.length], fwd = along ? rd.dir[0] * sg > 0 : rd.dir[1] * sg > 0; // the same little cars as the town's, facing the way they go
+      objs.push({ d: cc + rr + 0.3, c: cc, r: rr, car: true, f: () => drawCarIso(cc, rr, along, col, fwd) });
+    }
+  });
+}
 function countryObjects(t, objs) {
   const C = countryLayout();
-  for (const [c, r] of C.woods) objs.push({ d: c + r, f: () => drawTreeFlat(c, r) });
+  countryCars(t, objs);
+  for (const [c, r] of C.woods) objs.push({ d: c + r, f: () => { if (onScreenCell(c, r)) drawTreeFlat(c, r); } });
   for (const fm of C.farms) { // a farmhouse, a barn and a haystack
     const k = fm.k;
+    if (!onScreenCell(fm.c + 2, fm.r + 2, 260)) continue;
     objs.push({ d: fm.c + fm.r + 4, f: () => drawHouse(fm.c, fm.r, 2, 2, '#e8dcc0', '#a04a34', t, false, 2) });
     if (hdImg('barn.png')) objs.push({ d: fm.c + fm.r + 6, f: () => drawFit('barn', fm.c + 2.4, fm.r + 0.1, 2.4, 2) });
     else objs.push({ d: fm.c + fm.r + 6, f: () => { const c = fm.c + 2.6, r = fm.r + 0.2; box(c, r, c + 2, r + 1.6, 0, 26, '#9a3a2e'); poly(qL(c + 0.6, c + 1.4, r + 1.6, 0, 18), '#5a2a22', '#e8dcc0', 1.5); poly([iso(c, r, 26), iso(c + 2, r, 26), iso(c + 2, r + 0.8, 36), iso(c, r + 0.8, 36)], '#6e4a2a', EDGE); poly([iso(c, r + 0.8, 36), iso(c + 2, r + 0.8, 36), iso(c + 2, r + 1.6, 26), iso(c, r + 1.6, 26)], '#8a5a3a', EDGE); } });
@@ -4632,7 +4697,7 @@ function countryObjects(t, objs) {
     for (let i = 0; i < 3; i++) { const hk = hash(k + i, 3), c = fm.c - 1 + (hk % 40) / 10, r = fm.r + 2 + ((hk >> 3) % 20) / 10; objs.push({ d: c + r, f: () => drawTreeFlat(c, r) }); }
   }
   const pal = ['#e8c88a', '#f0dcb8', '#e8b8a8', '#c8d0a8', '#f2e2a8'], roofs = ['#b0543c', '#8a3a2e', '#9a5a3a'];
-  for (const hm of C.hamlets) objs.push({ d: hm.c + hm.r + 3, f: () => drawHouse(hm.c, hm.r, 1 + hm.k % 2, 1 + (hm.k >> 3) % 2, pal[hm.k % pal.length], roofs[(hm.k >> 2) % roofs.length], t, (hm.k >> 4) % 2 === 1, 1 + (hm.k >> 5) % 2) });
+  for (const hm of C.hamlets) if (onScreenCell(hm.c + 1, hm.r + 1, 200)) objs.push({ d: hm.c + hm.r + 3, f: () => drawHouse(hm.c, hm.r, 1 + hm.k % 2, 1 + (hm.k >> 3) % 2, pal[hm.k % pal.length], roofs[(hm.k >> 2) % roofs.length], t, (hm.k >> 4) % 2 === 1, 1 + (hm.k >> 5) % 2) });
 }
 let TOWN_L = null;
 function accessRoad(st, streets) { // in map cells: a road along the warehouse side of the site, then on to the nearest street
@@ -4714,6 +4779,14 @@ function driveways(bld, solid, roadLines, river, railPts) { // a narrow road fro
   }
   return out;
 }
+function extendRiver(R) { // the river flows on, straight, to the far end of the drawn country on both sides (the middle, round the town, is untouched)
+  if (R.length < 12) return R;
+  const a = R[0], a2 = R[10], e = R[R.length - 1], e2 = R[R.length - 11], west = [], east = [];
+  const dw = [a[0] - a2[0], a[1] - a2[1]], lw = Math.hypot(dw[0], dw[1]) || 1, de = [e[0] - e2[0], e[1] - e2[1]], le = Math.hypot(de[0], de[1]) || 1;
+  for (let k = 0.25; k < CX + 14; k += 0.25) { const q = [a[0] + dw[0] / lw * k, Math.min(a[1] + dw[1] / lw * k, 47)]; west.unshift(q); if (q[0] < -CX - 12) break; }
+  for (let k = 0.25; k < CX + 34; k += 0.25) { const q = [e[0] + de[0] / le * k, Math.min(e[1] + de[1] / le * k, 47)]; east.push(q); if (q[0] > TOWN.c + CX + 12) break; }
+  return west.concat(R, east);
+}
 function townLayout() { // worked out once: what stands where
   if (TOWN_L) return TOWN_L;
   const occ = new Set(), mark = (c, r) => occ.add(K(Math.floor(c), Math.floor(r))), // cells by their whole coordinates: buildings placed on half cells mark the cells they touch
@@ -4721,7 +4794,7 @@ function townLayout() { // worked out once: what stands where
     freeP = (c, r, w, h) => { for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) if (occ.has(K(c + i, r + j)) || c + i < 0 || r + j < -OUT + 3 || c + i >= TOWN.c + OUT - 3 || r + j >= TOWN.r + 2) return false; return !blocks({ c, r, w, h }, RESERVED().map(q => ({ c: q.c - 2, r: q.r - 2, w: q.w + 4, h: q.h + 5 }))) && !railPts.some(([pc, pr]) => pc > c - 1.3 && pc < c + w + 1.3 && pr > r - 1.3 && pr < r + h + 1.3) && (window.__noDirt || !dirtPts.some(([pc, pr]) => pc > c - 1.1 && pc < c + w + 1.1 && pr > r - 1.1 && pr < r + h + 1.1)); }; // the park runs on out of town, clear of the story's sites and the railway (all of it, bend included)
   const dirtPts = countryRoadPts(); // the dirt roads out to the edge of the world are solid ground too: no warehouse on them
   const railPts = []; for (let q = RAIL_W - 0.4; q <= RAIL_END_S() + 0.5; q += 0.4) { const p = railAt(q); railPts.push([p.c, p.r]); }
-  const streets = STREETS.map((s, i) => ({ pts: keepClear(roundPath(jitter(s, i * 31 + 1, 0.35), 1.3, 0.25), fixedRects(), 0.9), w: tune.streetW, main: i <= 1 })), river = keepClear(spline(jitter(RIVER, 97, 1.6), 0.25), fixedRects(), RIVER_W + 0.5);
+  const streets = STREETS.map((s, i) => ({ pts: keepClear(roundPath(jitter(s, i * 31 + 1, 0.35), 1.3, 0.25), fixedRects(), 0.9), w: tune.streetW, main: i <= 1 })), river = extendRiver(keepClear(spline(jitter(RIVER, 97, 1.6), 0.25), fixedRects(), RIVER_W + 0.5));
   for (const st of streets) for (const end of [0, 1]) { // like a real piazza: every street that reaches it joins the ring round the fountain
     const p = end ? st.pts[st.pts.length - 1] : st.pts[0], d = Math.hypot(p[0] - PIAZZA.c, p[1] - PIAZZA.r);
     if (d > PIAZZA.rad + 1.5 || d <= ROUND_R + 0.05) continue;
@@ -4853,10 +4926,7 @@ function drawTownGroundRaw2(t) { // everything flat in the town and the country 
   if (gT) { ctx.fillStyle = gT; ctx.fillRect(-6000, -6000, 12000, 12000); }
   else poly([iso(-OUT - 4, -OUT - 4), iso(TOWN.c + OUT + 4, -OUT - 4), iso(TOWN.c + OUT + 4, TOWN.r + OUT + 4), iso(-OUT - 4, TOWN.r + OUT + 4)], '#5e9f33');
   drawCountryGround(t);
-  { const R = L.river.slice().sort((a, b) => a[0] - b[0]), far = q => iso(q[0], q[1] + RIVER_W + 0.25, 0); // past the far bank of the river the world ends: the same dark as off the edge of a site
-    ctx.beginPath(); const p0 = iso(R[0][0] - 30, R[0][1] + 60, 0); ctx.moveTo(p0[0], p0[1]); const s0 = far([R[0][0] - 30, R[0][1]]); ctx.lineTo(s0[0], s0[1]);
-    for (const q of R) { const p = far(q); ctx.lineTo(p[0], p[1]); } const e = R[R.length - 1], s1 = far([e[0] + 30, e[1]]), p1 = iso(e[0] + 30, e[1] + 60, 0); ctx.lineTo(s1[0], s1[1]); ctx.lineTo(p1[0], p1[1]); ctx.closePath();
-    ctx.fillStyle = '#22303d'; ctx.fill(); }
+  /* past the river the country goes on: no dark edge of the world any more */
   if (gT) { if (!L._grp) { const grp = { concrete: [], dirt: [] }; for (let r = 0; r < TOWN.r; r++) for (let c = 0; c < TOWN.c; c++) { const k = groundKind(c + 0.5, r + 0.5, indK(c, r)); if (grp[k]) grp[k].push([c, r]); } L._grp = grp; } fillCellsWith(L._grp.dirt, tex('dirt')); fillCellsWith(L._grp.concrete, tex('concrete')); } // which cells are worn or paved: worked out once per town
   else for (let r = 0; r < TOWN.r; r++) for (let c = 0; c < TOWN.c; c++) {
     const h = hash(c, r), ik = indK(c, r), u = (h % 100) / 100;
@@ -4869,24 +4939,25 @@ function drawTownGroundRaw2(t) { // everything flat in the town and the country 
   for (const [c, r] of L.river) blob(c, r, 1.35, wT ? '#8c8574' : '#3f7fb8'); for (const [c, r] of L.river) blob(c, r, 1.0, wT || '#5a9ad0'); // stone banks, then the water
   { const P = iso(PIAZZA.c, PIAZZA.r, 0); ctx.beginPath(); ctx.ellipse(P[0], P[1], PIAZZA.rad * 32 * 1.4, PIAZZA.rad * 16 * 1.3, 0, 0, Math.PI * 2); ctx.fillStyle = cT || '#b8ac94'; ctx.fill(); if (cT) { ctx.strokeStyle = '#8a7e6a'; ctx.lineWidth = 3; ctx.stroke(); } }
   WET_MEMO.L !== L && (WET_MEMO.L = L, WET_MEMO.m = new Map()); const wet = (c, r) => { const k = c * 4096 + r; let v = WET_MEMO.m.get(k); if (v === undefined) { v = L.river.some(q => Math.abs(q[0] - c) < 1.6 && Math.hypot(q[0] - c, q[1] - r) < 1.2); WET_MEMO.m.set(k, v); } return v; }, inPiazza = (c, r, m) => Math.hypot(c - PIAZZA.c, r - PIAZZA.r) < m; // the bridge carries the road over the water; the piazza is paved
-  const CR = countryRoadLines(), RW = tune.streetW * 0.75; // the country roads are proper roads too, as wide as the streets, asphalt and pavements like them
-  if (pT) { for (const s of L.streets) for (const [c, r] of s.pts) if (!wet(c, r) && !inPiazza(c, r, PIAZZA.rad - 0.2)) blob(c, r, s.w * 0.75 + 0.22, pT); for (const pts of L.access.concat(CR)) for (const [c, r] of pts) if (!wet(c, r)) blob(c, r, RW + 0.22, pT); for (const d of L.drives) for (const [c, r] of d.pts) blob(c, r, tune.driveW + 0.14, pT); } // pavements either side, a narrow kerb along the driveways
+  const CR = countryRoadLines(), CRv = visibleChunks(CR), RW = tune.streetW * 0.75; // the country roads are proper roads too, as wide as the streets, asphalt and pavements like them
+  if (pT) { for (const s of L.streets) for (const [c, r] of s.pts) if (!wet(c, r) && !inPiazza(c, r, PIAZZA.rad - 0.2)) blob(c, r, s.w * 0.75 + 0.22, pT); for (const pts of L.access.concat(CRv)) for (const [c, r] of pts) if (!wet(c, r)) blob(c, r, RW + 0.22, pT); for (const d of L.drives) for (const [c, r] of d.pts) blob(c, r, tune.driveW + 0.14, pT); } // pavements either side, a narrow kerb along the driveways
   for (const s of L.streets) for (const [c, r] of s.pts) if (!wet(c, r) && !inPiazza(c, r, ROUND_R + 0.3)) blob(c, r, s.w * 0.75, aT || '#a89c86');
   if (aT) { for (let a = 0; a < Math.PI * 2; a += 0.12) blob(PIAZZA.c + Math.cos(a) * ROUND_R, PIAZZA.r + Math.sin(a) * ROUND_R, 0.55, aT); const P = iso(PIAZZA.c, PIAZZA.r, 0); for (const rr of [ROUND_R - 0.5, ROUND_R + 0.5]) { ctx.beginPath(); ctx.ellipse(P[0], P[1], rr * 45.25, rr * 22.63, 0, 0, Math.PI * 2); ctx.strokeStyle = '#d8d2c0'; ctx.lineWidth = 2; ctx.stroke(); } } // the roundabout, kerbed both sides
-  for (const pts of L.access.concat(CR)) for (const [c, r] of pts) if (!wet(c, r)) blob(c, r, RW, aT || '#a89c86'); // the lorry roads to the factories and the roads out of town
+  for (const pts of L.access.concat(CRv)) for (const [c, r] of pts) if (!wet(c, r)) blob(c, r, RW, aT || '#a89c86'); // the lorry roads to the factories and the roads out of town
   for (const d of L.drives) for (const [c, r] of d.pts) blob(c, r, tune.driveW, aT || '#a89c86'); // the driveways: a smaller road from each building the streets do not reach
   for (const br of townBridges()) if (br.a) { // the street meets the bridge: a short piece of road from each bank to the bridge's mouth
     const ax = br.alongC ? [1, 0] : [0, 1], sgn = q => Math.sign((q[0] - br.c) * ax[0] + (q[1] - br.r) * ax[1]) || 1;
     for (const q of [br.a, br.b]) { const s = sgn(q), m = [br.c + ax[0] * s * br.half, br.r + ax[1] * s * br.half], n = Math.max(2, Math.ceil(Math.hypot(m[0] - q[0], m[1] - q[1]) / 0.2)); const st = L.streets.find(t => t.pts.includes(q)); const w = st ? st.w * 0.75 : 0.5;
       for (let i = 0; i <= n; i++) blob(q[0] + (m[0] - q[0]) * i / n, q[1] + (m[1] - q[1]) * i / n, w, aT || '#a89c86'); } }
   if (aT) { // road markings like the level crossing's: a white line down each edge and a dashed one down the middle, on every street and lorry road
-    if (!NET_MARKS || NET_MARKS.L !== L || NET_MARKS.C !== countryLayout()) { const roads = L.streets.map(s => ({ pts: s.pts, R: s.w * 0.75, hw: s.w * 0.75 - 0.1, prio: 2 })).concat(CR.map(pts => ({ pts, R: RW, hw: RW - 0.1, prio: 1 })), L.access.map(pts => ({ pts, R: RW, hw: RW - 0.1, prio: 0 })), L.drives.map(d => ({ pts: d.pts, R: tune.driveW, hw: tune.driveW - 0.08, prio: -1, quiet: true }))); NET_MARKS = { L, C: countryLayout(), roads, flags: roadNetMarks(roads) }; for (const rd of roads) { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [c, r] of rd.pts) { const x = (c - r) * TW / 2, y = (c + r) * TH / 2; x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); } rd.box = [x0 - 40, y0 - 40, x1 + 40, y1 + 40]; } } // one network: the lines worked out once per town
+    if (!NET_MARKS || NET_MARKS.L !== L || NET_MARKS.C !== countryLayout()) { const inMk = (c, r) => c > -OUT - 8 && c < TOWN.c + OUT + 8 && r > -OUT - 8 && r < TOWN.r + OUT + 8, runs = []; for (const pts of CR) { let cur = []; for (const q of pts) { if (inMk(q[0], q[1])) cur.push(q); else { if (cur.length > 1) runs.push(cur); cur = []; } } if (cur.length > 1) runs.push(cur); } /* white lines only near the town: far out they are too thin to see and cost a lot */ const roads = L.streets.map(s => ({ pts: s.pts, R: s.w * 0.75, hw: s.w * 0.75 - 0.1, prio: 2 })).concat(runs.map(pts => ({ pts, R: RW, hw: RW - 0.1, prio: 1 })), L.access.map(pts => ({ pts, R: RW, hw: RW - 0.1, prio: 0 })), L.drives.map(d => ({ pts: d.pts, R: tune.driveW, hw: tune.driveW - 0.08, prio: -1, quiet: true }))); NET_MARKS = { L, C: countryLayout(), roads, flags: roadNetMarks(roads) }; for (const rd of roads) { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [c, r] of rd.pts) { const x = (c - r) * TW / 2, y = (c + r) * TH / 2; x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); } rd.box = [x0 - 40, y0 - 40, x1 + 40, y1 + 40]; } } // one network: the lines worked out once per town
     NET_MARKS.roads.forEach((rd, k) => { if (rd.quiet || VIEWBOX && (rd.box[2] < VIEWBOX[0] || rd.box[0] > VIEWBOX[2] || rd.box[3] < VIEWBOX[1] || rd.box[1] > VIEWBOX[3])) return; const F0 = NET_MARKS.flags[k]; roadMarks(rd.pts, rd.hw, (c, r, side, i) => F0[i][side] && !wet(c, r) && !inPiazza(c, r, ROUND_R + 0.9) && !(L.crossings || []).some(x => Math.hypot(x.c - c, x.r - r) < 1.0)); });
   }
   for (const x of L.crossings || []) drawBld('lvlx', x.c - 0.8, x.r - 0.8, 1.6, 1.6); // the level crossings are part of the road: drawn with it, under the cars
   if (!CHEAP && !aT) for (const s of L.streets) for (let i = 0; i < s.pts.length; i += 2) { const [c, r] = s.pts[i], p = iso(c, r, 0), h = hash(i, Math.round(c)); ctx.fillStyle = h % 2 ? 'rgba(80,66,50,0.35)' : 'rgba(255,240,210,0.25)'; ctx.fillRect(p[0] - 6 + h % 12, p[1] - 3 + (h >> 4) % 6, 3, 2); }
   for (const pk of PARKS) drawParkGround(pk); // gravel walks, ponds and the garden pools
   if (L.pools) for (const pl of L.pools) { poly(qT(pl.c + 0.08, pl.r + 0.1, pl.c + 0.92, pl.r + 0.9, 0.2), tex('pave') || '#c8c4b8', 'rgba(60,56,50,0.6)', 1); poly(qT(pl.c + 0.2, pl.r + 0.22, pl.c + 0.8, pl.r + 0.78, 0.3), tex('water') || '#5ac8e8'); }
+  for (const [c, r] of countryLayout().forest) { const p = iso(c, r, 0); if (p[0] < vx0 - 60 || p[0] > vx1 + 60 || p[1] < vy0 - 60 || p[1] > vy1 + 160) continue; drawTreeFlat(c, r); } // the woods: trees painted with the ground, far to the edge of the drawn country
 }
 let IMG_LOADS = 0;
 const TG = { a: '', key: '', tiles: new Map(), old: null, frame: 0, TS: 256, zoomAt: 0 }; // the flat town in square tiles at the current scale, made a block at a time
@@ -4956,7 +5027,7 @@ function townBridges() { // no road crosses the river any more (it runs out in t
   if (BRIDGES && BRIDGES.seed === WSEED) return BRIDGES.list;
   const L = townLayout(), C = countryLayout(), list = [];
   const dRiver = q => { let m = 1e9; for (const p of L.river) m = Math.min(m, Math.hypot(p[0] - q[0], p[1] - q[1])); return m; };
-  const lines = L.streets.map(s => s.pts).concat(C.roads.map(rd => { const out = []; for (let k = -1; k < OUT + 2; k += 0.25) out.push([rd.from[0] + rd.dir[0] * k, rd.from[1] + rd.dir[1] * k]); return out; }));
+  const lines = L.streets.map(s => s.pts).concat(C.roads.map(rd => { const out = []; for (let k = -1; k < (rd.len ?? CX + 2); k += 0.25) out.push([rd.from[0] + rd.dir[0] * k, rd.from[1] + rd.dir[1] * k]); return out; }));
   lines.forEach((pts, li) => { const town = li < L.streets.length; // town streets stop at the river and the bridge spans the gap; country tracks run up to the water
     for (let i = 1; i < pts.length - 1; i++) {
       const d = dRiver(pts[i]); if (d > 0.6 || d > dRiver(pts[i - 1]) || d > dRiver(pts[i + 1])) continue;
@@ -5126,7 +5197,7 @@ function growthProgress(g) { // the town's new buildings go up alongside your ne
   const i = GROWTH.filter(x => x.min === g.min).indexOf(g);
   return Math.max(0, Math.min(1, siteProgress() * 1.15 - i * 0.12));
 }
-function townCam() { const s = TIERS[F ? F.stage : TIER()].site, p = iso(s.c + s.w / 2, s.r + s.h / 2, 0); cam.x = p[0]; cam.y = p[1] - 30; cam.zoom = tune.townZoom; clampCam(); }
+function townCam() { const s = TIERS[F ? F.stage : TIER()].site, p = iso(s.c + s.w / 2, s.r + s.h / 2, 0); cam.x = p[0]; cam.y = p[1] - 30; cam.zoom = townFitZoom(); clampCam(); }
 function toggleTown() {
   if (!F) return;
   state.placing = null; state.tool = null; state.demo = null; state.panel = null; state.sel = null;
@@ -5145,7 +5216,7 @@ function townSpots() { // what can be tapped outside, with its label
   const tier = TIER(), out = [];
   TIERS.forEach((T, i) => {
     const own = state.buildings.find(b => b.stage === i);
-    if (own) out.push({ s: T.site, title: own === F ? `${own.name} · sei qui` : own.name, sub: own === F ? 'Tocca per rientrare' : `In produzione · tocca per entrare`, col: own === F ? '#7ef0a0' : '#bfe3ff', home: own });
+    if (own) out.push({ s: T.site, title: own.name, sub: '', col: own === F ? '#7ef0a0' : '#bfe3ff', home: own }); // just the name: green where you are, blue for the others (no "you are here", no "tap to enter")
     else if (i === tier + 1) { const p = siteProgress(), lv = tune['shed' + i + 'Lvl'];
       out.push({ s: T.site, title: `${T.short} · capitolo ${i + 1}`, sub: p < 1 ? `Cantiere ${Math.round(p * 100)}% · ${daysTxt(siteDaysLeft())}` : state.level >= lv ? 'Pronta: comprala dal Negozio > Sede' : `Pronta · serve il livello ${lv}`, col: p < 1 ? '#f2c230' : '#5bc7ff', prog: p }); }
   });
@@ -5157,15 +5228,33 @@ function drawTownLabels(t) { // floating signs over your site, the next one and 
     const s = sp.s, p = iso(s.c + s.w / 2, s.r + s.h / 2, 70 + Math.min(s.w, s.h) * 6), [sx, sy0] = toScreen(p[0], p[1]), sy = sy0 + Math.sin(t * 2 + s.c) * 2;
     if (sx < -100 || sx > W + 100 || sy < 60 || sy > H + 40) continue;
     const fs = sp.small ? 13 : 16; ctx.font = `bold ${fs}px ${FONT}`;
-    const tw = Math.max(ctx.measureText(sp.title).width, ctx.measureText(sp.sub).width * 0.85) + 26, h = sp.small ? 40 : 48;
+    const tw = Math.max(ctx.measureText(sp.title).width, ctx.measureText(sp.sub).width * 0.85) + 26, h = !sp.sub ? 30 : sp.small ? 40 : 48;
     rrect(sx - tw / 2, sy - h, tw, h, 9, 'rgba(58,36,22,0.9)', sp.col, 2); poly([[sx - 6, sy], [sx + 6, sy], [sx, sy + 8]], sp.col);
-    text(sp.title, sx, sy - h + 13, fs, sp.col); text(sp.sub, sx, sy - (sp.small ? 11 : 14), sp.small ? 11 : 13, '#e6e1d3');
+    if (!sp.sub) text(sp.title, sx, sy - h / 2, fs, sp.col); else { text(sp.title, sx, sy - h + 13, fs, sp.col); text(sp.sub, sx, sy - (sp.small ? 11 : 14), sp.small ? 11 : 13, '#e6e1d3'); }
     if (sp.prog != null && sp.prog < 1) { rrect(sx - tw / 2 + 8, sy - 6, tw - 16, 4, 2, '#1b2229'); rrect(sx - tw / 2 + 8, sy - 6, (tw - 16) * sp.prog, 4, 2, sp.col); }
   }
 }
+function hullOf(pts) { // convex hull (monotone chain) of screen points
+  const P = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]), cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), lo = [], up = [];
+  for (const p of P) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
+  for (let i = P.length - 1; i >= 0; i--) { const p = P[i]; while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
+  return lo.slice(0, -1).concat(up.slice(0, -1));
+}
+function inPoly(poly, x, y) { let o = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], b = poly[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) o = !o; } return o; }
+function spotHeight(s) { return 66 + Math.min(s.w, s.h) * 6; } // how high the picture of a site rises over its footprint
+function townSpotAt(sx, sy) { // what a tap on the screen means in the city: the tap is tested on the whole picture of each site (its footprint and everything above it, up to the sign), not only on the ground under it; the front-most one wins
+  const [wx, wy] = toWorld(sx, sy); let best = null, bd = -1e9;
+  for (const sp of townSpots()) {
+    const s = sp.s, m = 0.6, Hh = spotHeight(s), pts = [];
+    for (const [c, r] of [[s.c - m, s.r - m], [s.c + s.w + m, s.r - m], [s.c + s.w + m, s.r + s.h + m], [s.c - m, s.r + s.h + m]]) { pts.push(iso(c, r, 0), iso(c, r, Hh)); }
+    let hit = inPoly(hullOf(pts), wx, wy);
+    if (!hit) { const q = iso(s.c + s.w / 2, s.r + s.h / 2, 70 + Math.min(s.w, s.h) * 6); ctx.font = `bold ${sp.small ? 13 : 16}px ${FONT}`; const tw = Math.max(ctx.measureText(sp.title).width, ctx.measureText(sp.sub || '').width * 0.85) + 26, h = !sp.sub ? 30 : sp.small ? 40 : 48; hit = Math.abs(wx - q[0]) <= tw / 2 / cam.zoom + 4 && wy <= q[1] + 10 / cam.zoom && wy >= q[1] - (h + 6) / cam.zoom; } // the sign over the site
+    const d = s.c + s.r + s.w + s.h; if (hit && d > bd) { best = sp; bd = d; }
+  }
+  return best;
+}
 function townTap(sx, sy) {
-  const [cf, rf] = toCell(sx, sy);
-  const hit = townSpots().find(sp => cf >= sp.s.c - 0.5 && cf <= sp.s.c + sp.s.w + 0.5 && rf >= sp.s.r - 0.5 && rf <= sp.s.r + sp.s.h + 0.5);
+  const hit = townSpotAt(sx, sy);
   if (!hit) return;
   if (hit.home) return hit.home === F ? toggleTown() : goToSite(hit.home);
   toast(`${hit.title}: ${hit.sub}`, hit.col);
@@ -5343,7 +5432,7 @@ function updateWorld(dt) {
   F = view;
   for (const f of state.floats) { f.life -= dt; f.wy -= 22 * dt; }
   state.floats = state.floats.filter(f => f.life > 0);
-  if (!state.mg) for (const tt of state.toasts) tt.life -= dt; // during a minigame messages wait
+  if (!state.mg && !(state.banner && !state.panel) && state.toasts.length) state.toasts[0].life -= dt * (state.toasts.length > 1 ? 1.8 : 1); // during a minigame, or under a big banner, messages wait; only the first is on screen, faster when others are waiting
   state.toasts = state.toasts.filter(tt => tt.life > 0);
   if (state.banner && !state.panel && !state.mg) { state.banner.life -= dt; if (state.banner.life <= 0) state.banner = null; } // a big banner waits while a panel is open
   state.welcome = Math.max(0, state.welcome - dt);
@@ -5438,7 +5527,7 @@ function drawWorld(t) {
     const lifting = w.carry && w.wait > 0 && w.liftDur > tune.handTime, up = w.carry && hdImg('lift_mag0.png'), u = lifting ? Math.max(0, Math.min(1, 1 - w.wait / w.liftDur)) : 1, fromFloor = lifting && !!w.pickFloor;
     /* from the floor: first the storekeeper bends and takes the piece (arms down), then stands up with it and only then raises the arms; from the operator's hands: the arms go up as before */
     const lk = !lifting ? 7 : fromFloor ? (u < 0.5 ? 0 : u < 0.75 ? 3 : 7) : Math.min(7, Math.floor(u * 8)), dip = fromFloor && u < 0.5 ? 0.16 * Math.sin(u / 0.5 * Math.PI) : 0; // taking it: the arms go up; then it rides overhead
-    ctx.save(); if (dip) { const fx = iso(w.pickFloor[0], w.pickFloor[1], 0)[0] - p[0]; ctx.translate(p[0], p[1]); ctx.transform(1, 0, -Math.max(-0.3, Math.min(0.3, fx / 120)) * (dip / 0.16), 1 - dip, 0, 0); ctx.translate(-p[0], -p[1]); } // bending: the figure is squashed down from the feet and leans toward the piece
+    ctx.save(); if (dip) { ctx.translate(p[0], p[1]); ctx.scale(1, 1 - dip); ctx.translate(-p[0], -p[1]); } // bending: the figure is only squashed down from the feet, never tilted
     const hd = drawPerson('mag', wid, p[0], p[1], { flip: w.dir > 0, moving: !!w.path.length, walkT: w.walkT, carry: !!up, ...(up ? { strip: 'lift', stripK: lk } : {}), ...(lifting && w.liftFace != null ? { look: { back: false, right: w.liftFace } } : {}) }); // taking it: facing the operator // standing with it (taking it, or held up on the way): the lift's frames; walking: the overhead walk
     ctx.restore();
     if (!hd) { ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(p[0] - 9, p[1] - 2, 18, 4); sprite(step ? 'walk1' : 'walk0', p[0], p[1] - step, 2, w.dir < 0, MAG_PAL); }
@@ -5615,7 +5704,7 @@ function updateStock(b) { // an order that is due sends a truck; the bars go on 
   wh.orders = wh.orders.filter(o => o.at > state.t);
   b.trucks = b.trucks || [];
   for (const o of come) b.trucks.push({ n: o.n, mat: o.mat || 'acc', sup: o.sup, ph: 'in', r: -10 - b.trucks.length * 4, t: 0 }); // one lorry per order
-  if (b === F) toast('Il camion delle barre sta arrivando', '#bfe3ff');
+  /* the truck is seen coming: no message until it has unloaded */
 }
 const canonA = b => { const A = b.annexBox; return b.swap ? { c0: A.r0, c1: A.r1, r0: A.c0, r1: A.c1, yard: A.yard, door: A.door } : A; }; // the warehouse seen as a wing on the right
 const MP = (b, c, r) => b.swap ? [r, c] : [c, r];
@@ -6263,7 +6352,7 @@ function drawTopLayer(t, part = 'all') {
     text(b.title, W / 2, y + 26, 26, b.col); text(b.sub, W / 2, y + 56, 16, '#e6e1d3'); ctx.globalAlpha = 1;
   }
   if (part === 'banner') return;
-  if (!state.mg) state.toasts.slice(-3).forEach((tt, i) => { // at most three, and none over a minigame
+  if (!state.mg && !(state.banner && !state.panel)) state.toasts.slice(0, 1).forEach((tt, i) => { // one at a time, and none over a minigame or a big banner
     const y = 540 - i * 44; ctx.globalAlpha = Math.min(1, tt.life * 2);
     ctx.font = `bold 17px ${FONT}`; const tw = ctx.measureText(tt.msg).width + 30;
     rrect(W / 2 + 20 - tw / 2, y, tw, 36, 10, 'rgba(58,36,22,0.92)', tt.col, 1.5); text(tt.msg, W / 2 + 20, y + 19, 17, tt.col); ctx.globalAlpha = 1;
@@ -6370,7 +6459,9 @@ const scenes = {
   play: {
     update(dt) {
       if (pressed('KeyP') || (pressed('Escape') && !state.panel && !state.mg && !state.placing && !state.tool && !state.wtool && !state.wplacing)) { scene = 'pause'; confirmNew = 0; return; }
-      if (pressed('Escape')) { if (state.mg && (state.mg.step === 'intro' || state.mg.step === 'how')) state.mg = null; state.panel = null; state.placing = null; state.tool = null; state.demo = null; state.wtool = null; state.wplacing = null; }
+      trackPanels();
+      if (pressed('Escape') && !state.mg && !state.placing && panelStack.length && NAV_PANELS.has(state.panel)) panelBack();
+      else if (pressed('Escape')) { if (state.mg && (state.mg.step === 'intro' || state.mg.step === 'how')) state.mg = null; state.panel = null; state.placing = null; state.tool = null; state.demo = null; state.wtool = null; state.wplacing = null; }
       if (!state.mg) {
         if (pressed('KeyB')) { openPanel(F ? 'shop' : 'wshop'); state.shopTab = 0; }
         if (pressed('KeyR')) { if (state.placing) rotatePlacing(); else openPanel('recipes'); }
@@ -6442,7 +6533,7 @@ const scenes = {
       ctx.fillStyle = 'rgba(10,14,20,0.7)'; ctx.fillRect(0, 0, W, H);
       textO('Pausa', W / 2, 220, 64, '#f2c230');
       text('La fabbrica è salvata automaticamente.', W / 2, 290, 20, '#e6e1d3');
-      button('Riprendi (P)', W / 2 - 150, 340, 300, 66, () => { scene = 'play'; }, { size: 24, name: 'resume' });
+      button('Riprendi (P)', W / 2 - 150, 340, 300, 66, () => { scene = 'play'; confirmNew = 0; }, { size: 24, name: 'resume' });
       button('Menu principale', W / 2 - 150, 424, 300, 54, () => { save(); state.panel = null; state.mg = null; SAVE_KEY = MAIN_KEY; scene = 'title'; confirmNew = 0; } /* the title then offers your real game, or the trial */, { size: 18, color: '#e6e1d3', name: 'mainMenu' });
       button(confirmNew ? 'Sicuro? Tocca ancora' : 'Ricomincia da zero (N)', W / 2 - 150, 494, 300, 54, newGameFromPause, { size: 18, color: '#ff8a7a', name: 'restart' });
       button('Salvataggio: copia o carica', W / 2 - 150, 560, 300, 44, openSaveBox, { size: 16, color: '#bfe3ff', name: 'saveBox' });

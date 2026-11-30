@@ -260,3 +260,19 @@ Nessun fallimento *(you said)*. La sfida è di ottimizzazione: verso il 3°-5° 
 **Who it's for / what they feel:** giocatori mobile da sessioni calme, che vogliono la soddisfazione di veder crescere la propria fabbrica. *(guessed)*
 
 **Games you love / don't:** Clash of Clans (la visuale), Hay Day (il ritmo calmo).
+
+(After play) Il magazziniere che prende il pezzo da terra non si inclina più in obliquo: si abbassa appena e si rialza con il pezzo (iterazione 142).
+
+(After play) Il video tutorial dura 60 secondi e spiega passo passo, come a un bambino, magazzino, negozio, minigiochi, ufficio acquisti, ricettario, schema e squadra (iterazione 143).
+
+(After play) Nel video tutorial niente minigiochi (li spiega già il gioco) e il magazzino si apre al primo tocco, senza 4-5 tocchi a vuoto (iterazione 144).
+
+(After play) Menu: tasto indietro (freccia blu e Esc) tra le finestre aperte una dall'altra; meno scritte insieme (un messaggio alla volta, niente camion in arrivo); città: niente zona grigia dopo il fiume, boschi, strade, case e campi fino al largo, ponti sulle strade lontane (iterazione 145).
+
+(After play) Strada sotto lo stadio tolta; in città la telecamera arriva solo vicino alle fabbriche (il resto del mondo si vede solo in lontananza); auto sulle strade lontane, disegnate in modo semplice (iterazione 146).
+
+(After play) In città la telecamera è fissa sulle fabbriche (si zooma solo verso di esse, niente trascinamento fuori); le auto lontane sono le stesse auto della città, non rettangoli blu (iterazione 147).
+
+(After play) Città: sulle fabbriche solo il nome (verde dove sei), via "sei qui", "tocca per entrare" e la riga in alto (iterazione 148).
+
+(After play) Città: il tocco su una fabbrica entra sempre, anche sul retro del tetto, sulle pareti e sull'insegna (iterazione 149).

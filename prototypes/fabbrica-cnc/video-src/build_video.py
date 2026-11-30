@@ -5,16 +5,12 @@
 import json, subprocess, sys
 V, M = sys.argv[1], sys.argv[2]
 m = {k: t for t, k in json.load(open(M))}
-# (from mark, to mark, offset a, offset b, speed): the recording's seconds that make each part of the video
-parts = [('title', 'play', -1.6, 0, 1.0), ('play', 'store', 0, 0, 1.0), ('store', 'placed', 0, 0, 1.0), ('placed', 'bolts', 0, 0, 1.0), ('bolts', 'built', 0, 0, 1.0), ('built', 'end', 0, 0, 1.0)]
-TARGET = 35.0
-def total(sp6):
-    return sum((m[b] + ob - (m[a] + oa)) / (sp6 if i == 5 else sp) for i, (a, b, oa, ob, sp) in enumerate(parts))
-sp6 = 1.0
-while total(sp6) > TARGET and sp6 < 1.8: sp6 += 0.05
+# (from mark, to mark, offset a, offset b, speed): the recording's seconds that make each part of the video (60 s: the basics, explained step by step)
+parts = [('title', 'play', -1.6, 0, 1.3), ('play', 'store', 0, 0, 1.6), ('store', 'store done', 0, 0, 0.5), ('store done', 'placed', 0, 0, 0.8), ('placed', 'placed', 0, 1.6, 0.65), ('built', 'selling', -0.2, 0, 1.4),
+         ('selling', 'office done', 0, 0, 1.0), ('office done', 'recipes', 0, 0, 1.0), ('recipes', 'recipes done', 0, 0, 1.0), ('recipes done', 'schema', 0, 0, 1.0), ('schema', 'schema done', 0, 0, 1.0), ('schema done', 'end', 0, 0, 1.0)]
 segs, t = [], 0.0
 for i, (a, b, oa, ob, sp) in enumerate(parts):
-    sp = sp6 if i == 5 else sp; s0, s1 = m[a] + oa, m[b] + ob; d = (s1 - s0) / sp; segs.append((round(t, 3), round(t + d, 3), s0, s1, sp)); t += d
+    s0, s1 = m[a] + oa, m[b] + ob; d = (s1 - s0) / sp; segs.append((round(t, 3), round(t + d, 3), s0, s1, sp)); t += d
 TOTAL = round(t, 1)
 fc = ';'.join(f"[0:v]trim=start={s0}:end={s1},setpts=(PTS-STARTPTS)/{sp}[v{i}]" for i, (_, _, s0, s1, sp) in enumerate(segs)) + ';' + ''.join(f'[v{i}]' for i in range(len(segs))) + f"concat=n={len(segs)}:v=1:a=0,fps=30,format=yuv420p[out]"
 subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', V, '-filter_complex', fc, '-map', '[out]', '-c:v', 'libx264', '-crf', '19', '-preset', 'medium', '-movflags', '+faststart', 'assets/gameplay.mp4'], check=True)
@@ -22,20 +18,23 @@ def fx(s): # a time of the recording -> a time of the video
     for st, en, a, b, sp in segs:
         if a - 1e-6 <= s <= b + 1e-6: return round(st + (s - a) / sp, 2)
     return None
-# captions: (from mark, offset, to mark, offset, step number or None, text)
+# captions: (from mark, offset, to mark, offset, step number or None, text); the words are for a child
 caps = [
-  ('title', -1.5, 'play', -0.1, None, "Tocca Gioca: un volo sulla città e sei in fabbrica"),
-  ('play', 0.1, 'zoomed', 0.0, None, "Zoom: pizzica con due dita"),
-  ('zoomed', 0.15, 'store', -0.1, 1, "Tocca gli scaffali: barre e pezzi finiti stanno qui"),
-  ('store', 0.3, 'buy', -0.05, 2, "Apri il Negozio e compra la prima macchina"),
-  ('buy', 0.1, 'placed', -0.05, 3, "Piazzala dove vuoi nel capannone"),
-  ('placed', 0.15, 'bolts', -0.1, 4, "La prima volta una guida rapida spiega il minigioco"),
-  ('bolts', 0.1, 'bolts done', 0.0, 4, "Tocca i bulloni nell'ordine 1, 2, 3 e stringili"),
-  ('bolts done', 0.1, 'gauges', -0.1, 5, "Più sei veloce, più la macchina rende"),
-  ('gauges', 0.1, 'gauges done', 0.0, 5, "Configurazione: tocca quando l'ago è nel verde"),
-  ('gauges done', 0.1, 'speed x3', 0.0, 6, "La macchina è accesa: un operatore si siede da solo"),
-  ('speed x3', 0.1, 'selling', -0.1, 6, "Tempo più veloce: i pezzi si vendono e arrivano le monete"),
-  ('selling', 0.1, 'end', 0.0, None, "Buon lavoro!"),
+  ('title', -1.5, 'play', -0.1, None, "Tocca Gioca e vai nella tua fabbrica!"),
+  ('play', 0.1, 'zoomed', 0.0, None, "Pizzica con due dita per avvicinarti"),
+  ('zoomed', 0.2, 'store', -0.1, None, "Ecco il capannone: qui si lavora"),
+  ('store', 0.1, 'store done', 0.0, 1, "Il MAGAZZINO è lo scaffale: ci stanno le barre di ferro e i pezzi finiti"),
+  ('store done', 0.1, 'buy', 0.5, 2, "Il NEGOZIO: compra una macchina"),
+  ('buy', 0.55, 'placed', -0.05, 2, "e mettila dove vuoi nel capannone"),
+  ('placed', 0.1, 'placed', 1.6, None, "Poi la monti con un piccolo gioco: la guida te lo spiega"),
+  ('built', 0.1, 'selling', 0.0, None, "Un operaio si siede e la macchina lavora da sola: arrivano le monete!"),
+  ('selling', 0.2, 'office', 3.3, 3, "L'UFFICIO ACQUISTI: qui compri il ferro (le barre) per lavorare"),
+  ('office', 3.4, 'office done', -0.2, 3, "Scegli il fornitore, premi + per quante barre, poi Ordina: arriva un camion"),
+  ('office done', 0.1, 'recipes', 4.7, 4, "Il RICETTARIO: dice quali macchine usare, e in che ordine, per fare un pezzo"),
+  ('recipes', 4.8, 'recipes done', -0.2, 4, "Tocca Avvia: la LINEA parte e fa il pezzo"),
+  ('recipes done', 0.1, 'schema done', -0.1, 5, "Lo SCHEMA è la mappa della fabbrica: magazzino, macchine e linea che lavora"),
+  ('schema done', 0.1, 'end', -1.5, 6, "La SQUADRA: l'operatore usa la macchina, il magazziniere porta i pezzi"),
+  ('end', -1.4, 'end', 0.0, None, "Ora tocca a te: buon lavoro!"),
 ]
 C = []
 for a, oa, b, ob, n, t_ in caps:
@@ -62,4 +61,4 @@ h.append('</div>\n<script>\nconst tl = gsap.timeline({ paused: true });')
 h.append('\n'.join(('tl.fromTo("#c%d .t", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.3, ease: "power2.out" }, %s);' % (i, a)) + (('\ntl.fromTo("#c%d .n", { scale: 0.6, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.3, ease: "back.out(2)" }, %s);' % (i, a)) if n else '') for i, (a, b, n, t_) in enumerate(C)))
 h.append('window.__timelines["main"] = tl;\ntl.seek(0);\n</script>\n</body>\n</html>\n')
 open('index.html', 'w').write('\n'.join(h)); json.dump({'segments': segs, 'total': TOTAL, 'captions': C}, open('gameplay_cut.json', 'w'))
-print('ok total', TOTAL, 's, speed of the last part', round(sp6, 2), ', captions', len(C))
+print('ok total', TOTAL, 's, captions', len(C))

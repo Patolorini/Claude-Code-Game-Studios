@@ -1626,8 +1626,8 @@
   ships: true
 - path: assets/tutorial.mp4
   origin: code
-  tool: "a recording of a new player's first minutes on an emulated Android phone held sideways, with real touches and a two-finger pinch, no mouse (Playwright, tests/r115/gameplay141.t.js), cut with ffmpeg and given a phone frame and a caption bar with HyperFrames 0.9.107 (heygen-com/hyperframes, Apache-2.0; prototypes/fabbrica-cnc/video-src, build_video.py); 1280x720 H.264, 35 s, no sound"
+  tool: "a recording of a new player's first minutes on an emulated Android phone held sideways, with real touches and a two-finger pinch, no mouse (Playwright, tests/r115/gameplay142.t.js), cut with ffmpeg and given a phone frame and a caption bar with HyperFrames 0.9.107 (heygen-com/hyperframes, Apache-2.0; prototypes/fabbrica-cnc/video-src, build_video.py); 1280x720 H.264, 59.5 s, no sound; walks through magazzino, negozio, ufficio acquisti, ricettario, schema, squadra"
   source: {vendor: "HeyGen", product: "HyperFrames", url: "https://github.com/heygen-com/hyperframes"}
   licence: {id: Apache-2.0}
-  date: 2026-11-29
+  date: 2026-11-30
   ships: true

@@ -269,7 +269,7 @@ window.CONFIG = {
   apron: { value: 2.5, min: 0, max: 6, step: 0.5 },          // larghezza del piazzale in cemento attorno alla fabbrica (celle)
   grassPatch: { value: 0.55, min: 0, max: 1, step: 0.05 },   // più è alto, meno macchie d'erba
   surrTreeEvery: { value: 16, min: 4, max: 60, step: 1 },    // attorno alla fabbrica, un albero ogni tante celle d'erba
-  bridges: { value: 0, min: 0, max: 1, step: 1 },           // 1: ponti dove le strade attraversano il fiume (il fiume ora corre in campagna, nessuna strada lo attraversa)
+  bridges: { value: 1, min: 0, max: 1, step: 1 },           // 1: ponti dove le strade di campagna attraversano il fiume (le circonvallazioni lontane lo attraversano)
   flowerEvery: { value: 9, min: 3, max: 80, step: 1 },     // un ciuffo di fiori ogni tante celle d'erba libere (città e dintorni)
   entryPath: { value: 1, min: 0, max: 1, step: 1 },           // 1: vialetto con piante e fiori davanti all'ingresso del personale
   entryPathLen: { value: 2.6, min: 1, max: 5, step: 0.1 },    // lunghezza del vialetto (celle)
@@ -301,7 +301,8 @@ window.CONFIG = {
   texInside: { value: 0.75, min: 0.25, max: 3, step: 0.05 },   // scala delle texture del terreno intorno alla fabbrica rispetto alla città         // caselle coperte da una ripetizione di pavimento e prato
   pixelInside: { value: 1, min: 1, max: 5, step: 1 },        // grandezza del pixel dentro la fabbrica (1 = nitido)
   pixelTown: { value: 2, min: 1, max: 5, step: 1 },          // grandezza del pixel nella vista della città
-  townZoomMin: { value: 0.35, min: 0.2, max: 1, step: 0.05 }, townZoomMax: { value: 2.4, min: 1, max: 4, step: 0.1 },
+  townCamMargin: { value: 3, min: 0, max: 40, step: 1 },     // in città la telecamera sta fissa sulle fabbriche: margine (celle) intorno alle cinque sedi, si zooma solo lì
+  townZoomMin: { value: 0.5, min: 0.2, max: 1, step: 0.05 }, townZoomMax: { value: 2.4, min: 1, max: 4, step: 0.1 },
   townZoom: { value: 1.1, min: 0.3, max: 3, step: 0.05 },    // zoom quando esci dalla fabbrica
   nightDark: { value: 0.4, min: 0, max: 0.8, step: 0.05 },    // quanto si scurisce di notte
   // ---- Calendario, velocità e imprevisti ----
