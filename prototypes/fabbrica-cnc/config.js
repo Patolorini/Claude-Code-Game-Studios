@@ -167,6 +167,9 @@ window.CONFIG = {
   pcCost: { value: 300, min: 0, max: 5000, step: 10 },        // Postazione PC in più (la prima di ogni capannone è gratis)
   magSpeed: { value: 4, min: 0.3, max: 6, step: 0.1 },      // celle al secondo di un magazziniere
   handTime: { value: 0.2, min: 0, max: 3, step: 0.05 },      // s per prendere o posare un pezzo
+  workPose: { value: 1, min: 0, max: 1, step: 1 },            // tecnici e informatici fermi al lavoro: busto che si china, mani che lavorano a scatti, testa che guarda (1) o solo dondolio (0)
+  techStayMin: { value: 3, min: 0.5, max: 15, step: 0.5 },    // s minimi che un tecnico passa a una macchina
+  techStayMax: { value: 6.5, min: 0.5, max: 20, step: 0.5 },  // s massimi che un tecnico passa a una macchina
   itSpeed: { value: 1.4, min: 0.3, max: 6, step: 0.1 },       // celle al secondo di un informatico
   itCheckMin: { value: 1.5, min: 0, max: 10, step: 0.1 },     // s minimi che passa a controllare una macchina, il rack o il PC
   itCheckMax: { value: 4, min: 0, max: 20, step: 0.1 },       // s massimi

@@ -965,6 +965,39 @@ function hairPic(im, name, v) { // a worker's picture (still, walk, work, lift o
   } catch (e) { cv = null; }
   HAIR_TINT.set(key, cv); return cv || im;
 }
+// Work poses for the people who have no work pictures (technician, IT): the standing picture is cut in legs, body and head, so at the job the body leans in, breathes and works in bursts, and the head looks at the job, nods and glances around. Nothing is drawn by hand: the same picture, moved in parts.
+const ACT_CUT = { neck: 0.2, hip: 0.54 }; // where the head ends and the hips start, as a share of the picture's height
+const ACT_STYLE = { // lean: how far they bend to the job (rad); bursts: the work in short bursts (tools, keys); head: how far the head dips and turns
+  tech: { lean: 0.1, shake: 2.2, cadence: 5.6, burst: [0.9, 1.5, 1.1], head: 0.16 }, // look, work, glance (s)
+  it: { lean: 0.07, shake: 1.4, cadence: 8, burst: [0.5, 2.4, 1.0], head: 0.14 },
+};
+const actEase = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
+function actPhase(act) { // what the person is doing now: how bent to the job (k), the work moving the body (w), the head up or down (hd, -1..1) and its turn (tn)
+  const S = ACT_STYLE[act.kind] || ACT_STYLE.tech, t = act.t || 0, [a, b, c] = S.burst, cyc = a + b + c, u = (t + (act.seed || 0) * 1.7) % cyc;
+  const k = (act.on === false ? 0 : 1) * actEase(t / 0.6) * actEase(((act.dur || 99) - t) / 0.7); // settles in at the job, straightens up before leaving
+  const wk = u >= a && u < a + b ? actEase((u - a) / 0.2) * actEase((a + b - u) / 0.25) : 0; // the work burst
+  const glance = u >= a + b ? Math.sin((u - a - b) / c * Math.PI) : 0; // the look up and aside
+  const look = u < a ? Math.sin(u / a * Math.PI) : 0; // the careful look at the job before starting
+  return { S, k, wk, hd: (0.5 + 0.5 * look + 0.5 * wk) * k - glance * 0.9 * k, tn: glance * k, glance };
+}
+function drawActPose(im, b, sc, flip, back, act, now) { // the picture b = [left, top, right, bottom, centre] drawn at the scale sc, feet on (0, 0), in the pose of act
+  const P = actPhase(act), S = P.S, H = im.naturalHeight, W = im.naturalWidth, bot = b[3], cx = b[4], hip = Math.round(H * ACT_CUT.hip), neck = Math.round(H * ACT_CUT.neck), ov = 2;
+  const breath = Math.sin(now * 2.3 + (act.seed || 0)), jig = Math.sin(now * S.cadence * 2 * Math.PI + (act.seed || 0) * 3) * P.wk;
+  const dir = back ? 1 : -1; // forward is the way they face: left in the front pictures, right in the back ones
+  const lean = dir * S.lean * (act.lean ?? 1) * P.k * (1 + 0.25 * P.wk), shear = jig * S.shake * 0.01 * (act.kind === 'it' ? 0.5 : 1);
+  const X = ix => (ix - cx) * sc, Y = iy => (iy - bot) * sc;
+  ctx.save(); if (flip) ctx.scale(-1, 1); ctx.imageSmoothingEnabled = Math.abs(ctx.getTransform().a) * sc < 1;
+  ctx.drawImage(im, 0, hip, W, bot - hip, X(0), Y(hip), W * sc, (bot - hip) * sc); // legs stay planted
+  ctx.save(); ctx.translate(0, Y(hip) + 0.5 * breath * sc * 0.6); ctx.rotate(lean + shear * 0.4); ctx.transform(1, 0, dir * Math.abs(jig) * S.shake * 0.012 + shear * 0.15, 1 + breath * 0.004 - P.k * 0.012, 0, 0); // the body turns about the hips, breathes and gets a little shorter as it bends
+  ctx.drawImage(im, 0, neck - ov, W, hip - neck + ov + 1, X(0), (neck - ov - hip) * sc, W * sc, (hip - neck + ov + 1) * sc);
+  const ny = (neck - hip) * sc; ctx.translate(0, ny); ctx.rotate(dir * S.head * P.hd * 0.6 + dir * P.tn * 0.18); ctx.translate(0, -ny + P.hd * S.head * 3 * sc * 0.2); // the head turns about the neck: down to the job, up and aside when it glances
+  ctx.drawImage(im, 0, 0, W, neck + ov, X(0), (0 - hip) * sc, W * sc, (neck + ov) * sc);
+  ctx.restore(); ctx.restore();
+}
+function actOf(w, kind, seed) { // the work pose of a technician or IT person standing at their job: how long they have been there, how long they stay, and where they look
+  const g = w.tgt, here = w.c + w.r, back = g ? g.c + g.r + 1 < here : false, right = g ? g.c - g.r > w.c - w.r : w.dir > 0;
+  return { act: { kind, t: w.workT || 0, dur: w.dur || 99, seed: idSeed(String(seed)) % 7, on: !!g, lean: kind === 'it' && w.check === 'pc' ? 0.5 : 1 }, look: g ? { back, right } : undefined };
+}
 let PERSON_TOP = -50; // after drawPerson: how far above the feet the person drawn reaches (raised hands included), for a piece held overhead
 function drawPerson(role, seed, x, y, o = {}) { // one of the realistic people, standing on (x, y): o.flip faces right, o.moving/o.walkT walk, o.work sways, o.sit shows them from the waist up behind a desk; false when the sprite is not there
   const pre = PEOPLE[role]; if (!pre) return false; PERSON_TOP = -tune.hdWorkerH * (o.scale || 1);
@@ -976,7 +1009,7 @@ function drawPerson(role, seed, x, y, o = {}) { // one of the realistic people, 
   if (!o.sit && !o.fixed) { const dx = x - mem.x, dy = y - mem.y, d = Math.hypot(dx, dy); if (d > 0.05 && d < 40) { mem.dist = (mem.dist || 0) + d; mem.movedAt = now; } if (d > 0.25 && d < 40) { mem.vx = mem.vx * 0.5 + dx * 0.5; mem.vy = mem.vy * 0.5 + dy * 0.5; } mem.x = x; mem.y = y; } // how far they have walked (the legs follow the ground covered) and which way
   const vl = Math.hypot(mem.vx, mem.vy) || 1;
   if (mem.back === undefined) mem.back = mem.vy < 0; if (mem.right === undefined) mem.right = mem.vx > 0;
-  if (o.look) { mem.back = !!o.look.back; mem.right = !!o.look.right; } // turned on purpose: to a machine, to a workmate
+  if (o.look) { mem.back = !!o.look.back; mem.right = !!o.look.right; if (o.act) { mem.vx = mem.right ? 1 : -1; mem.vy = mem.back ? -1 : 1; } } // turned on purpose: to a machine, to a workmate
   if (mem.vy < -tune.walkTurnK * vl) mem.back = true; else if (mem.vy > tune.walkTurnK * vl) mem.back = false; // a clear change of heading turns them, a wobble does not
   if (mem.vx > tune.walkTurnK * vl) mem.right = true; else if (mem.vx < -tune.walkTurnK * vl) mem.right = false;
   const back = !o.sit && !o.fixed && mem.back && hdImg('back_' + pre + face + '.png'); // walking away from the camera: the back views
@@ -990,7 +1023,7 @@ function drawPerson(role, seed, x, y, o = {}) { // one of the realistic people, 
   let stripK = -1; if (!wk && o.strip && !o.sit) { const sn = o.strip + '_' + pre + face + '.png'; if (hdImg(sn)) { wkName = sn; wk = hairPic(hdImg(sn), sn, hv); stripK = Math.max(0, Math.min(7, o.stripK | 0)); } } // working at a machine, cheering, lifting: frames chosen by the caller
   const h = tune.hdWorkerH * (role === 'noah' ? 1.06 : 1) * (o.scale || 1);
   if (!o.sit) { ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.beginPath(); ctx.ellipse(x, y, 9, 4, 0, 0, Math.PI * 2); ctx.fill(); }
-  const ph = o.walkT || 0, legs = o.moving && tune.walkAnim, step = o.moving && !legs ? Math.abs(Math.sin(ph * 9)) * 2 : 0, tilt = o.moving && !legs ? Math.sin(ph * 9) * 0.05 : o.work ? Math.sin((o.t || 0) * 9) * 0.03 : 0;
+  const ph = o.walkT || 0, legs = o.moving && tune.walkAnim, step = o.moving && !legs ? Math.abs(Math.sin(ph * 9)) * 2 : 0, tilt = o.moving && !legs ? Math.sin(ph * 9) * 0.05 : o.work && !(o.act && tune.workPose) ? Math.sin((o.t || 0) * 9) * 0.03 : 0;
   ctx.save(); ctx.translate(x, y - step); ctx.rotate(tilt);
   if (o.sit) { ctx.beginPath(); ctx.rect(-40, -h - 4, 80, h * 0.6 + 4); ctx.clip(); ctx.translate(0, h * 0.38); }
   if (wk) { // the walk frames, one step of the strip for each bit of ground covered, each frame stood on its feet and centred on its upper body
@@ -1008,7 +1041,7 @@ function drawPerson(role, seed, x, y, o = {}) { // one of the realistic people, 
       drawHdSprite(im, 0, 0, h, !!o.flip); ctx.restore();
     }
     ctx.save(); ctx.beginPath(); ctx.rect(-w, -h - 4, 2 * w, h + 4 + hip + 1); ctx.clip(); ctx.translate(0, -Math.abs(Math.sin(ph * 9)) * 1.2); drawHdSprite(im, 0, 0, h, !!o.flip); ctx.restore(); // the body, a little up on each step
-  } else if (!o.sit && PERSON_BOX[(back ? 'back_' + pre + face : key) + '.png']) { const b = PERSON_BOX[(back ? 'back_' + pre + face : key) + '.png'], sc = h / (b[3] - b[1]); PERSON_TOP = -h; ctx.save(); if (o.flip) ctx.scale(-1, 1); ctx.imageSmoothingEnabled = Math.abs(ctx.getTransform().a) * sc < 1; ctx.drawImage(im, -b[4] * sc, -b[3] * sc, im.naturalWidth * sc, im.naturalHeight * sc); ctx.restore(); } // standing: feet on the ground, the same size and place as in the walk
+  } else if (!o.sit && PERSON_BOX[(back ? 'back_' + pre + face : key) + '.png']) { const b = PERSON_BOX[(back ? 'back_' + pre + face : key) + '.png'], sc = h / (b[3] - b[1]); PERSON_TOP = -h; if (o.act && tune.workPose && !walking) drawActPose(im, b, sc, !!o.flip, !!back, o.act, now / 1000); else { ctx.save(); if (o.flip) ctx.scale(-1, 1); ctx.imageSmoothingEnabled = Math.abs(ctx.getTransform().a) * sc < 1; ctx.drawImage(im, -b[4] * sc, -b[3] * sc, im.naturalWidth * sc, im.naturalHeight * sc); ctx.restore(); } } // standing: feet on the ground, the same size and place as in the walk
   else drawHdSprite(im, 0, 0, h, !!o.flip);
   ctx.restore(); return true;
 }
@@ -2034,14 +2067,14 @@ function updateIT(dt) { // IT staff wander: a machine to check its link, now and
   for (const id of Object.keys(F.itw)) if (!mine.some(cw => String(cw.id) === id)) delete F.itw[id];
   for (const cw of mine) {
     let w = F.itw[cw.id];
-    if (!w) { const pc = Object.values(F.grid).find(o => o.kind === 'pc') || rackOf(F), p = pc ? nearWalkable(pc, [pc.c, pc.r]) : (walkCells()[0] || [0, 0]); w = F.itw[cw.id] = { c: p[0] + 0.5, r: p[1] + 0.5, path: [], dir: 1, walkT: 0, wait: 1, check: 'pc', going: null }; }
+    if (!w) { const pc = Object.values(F.grid).find(o => o.kind === 'pc') || rackOf(F), p = pc ? nearWalkable(pc, [pc.c, pc.r]) : (walkCells()[0] || [0, 0]); w = F.itw[cw.id] = { c: p[0] + 0.5, r: p[1] + 0.5, path: [], dir: 1, walkT: 0, wait: 1, dur: 1, workT: 0, tgt: pc || null, check: 'pc', going: null }; }
     if (w.path.length) {
       const [tc, tr] = w.path[0], dx = tc - w.c, dy = tr - w.r, d = Math.hypot(dx, dy), sp = tune.itSpeed * dt;
       if (d <= sp) { w.c = tc; w.r = tr; w.path.shift(); } else { w.c += dx / d * sp; w.r += dy / d * sp; }
       const sx = dx - dy; if (Math.abs(sx) > 0.01) w.dir = sx > 0 ? 1 : -1; w.walkT += dt; continue;
     }
-    if (w.going) { w.check = w.going; w.going = null; w.wait = tune.itCheckMin + rng() * (tune.itCheckMax - tune.itCheckMin); }
-    if (w.wait > 0) { w.wait -= dt; continue; }
+    if (w.going) { w.check = w.going; w.going = null; w.wait = tune.itCheckMin + rng() * (tune.itCheckMax - tune.itCheckMin); w.dur = w.wait; w.workT = 0; }
+    if (w.wait > 0) { w.wait -= dt; w.workT = (w.workT || 0) + dt; continue; }
     const ms = F.machines.filter(m => m.phase >= 2), rack = Object.values(F.grid).find(o => o.kind === 'rack'), pc = Object.values(F.grid).find(o => o.kind === 'pc');
     const roll = rng(); let tgt = null, kind = 'pc';
     if (roll < tune.itMachineOdds && ms.length) { tgt = ms[Math.floor(rng() * ms.length)]; kind = 'mach'; }
@@ -2049,7 +2082,7 @@ function updateIT(dt) { // IT staff wander: a machine to check its link, now and
     else if (pc) tgt = pc;
     else if (ms.length) { tgt = ms[Math.floor(rng() * ms.length)]; kind = 'mach'; }
     if (!tgt) { w.wait = 2; continue; }
-    routeTo(w, tgt); w.going = kind; w.check = null;
+    routeTo(w, tgt); w.going = kind; w.check = null; w.tgt = tgt; w.workT = 0;
   }
 }
 function updateIdle(dt) { // people here with no machine to run (more operators than machines, or free): they stroll the hall and stop for a while, so everyone in the site is on screen
@@ -4316,10 +4349,10 @@ function updateTechs(b, dt) { // technicians stroll from machine to machine, che
   const cells = walkCells();
   for (const cw of mine) {
     let w = b.techw[cw.id]; if (!w) { const p = cells[Math.floor(rng() * cells.length)] || [0, 0]; w = b.techw[cw.id] = { c: p[0] + 0.5, r: p[1] + 0.5, path: [], wait: rng() * 2, dir: 1, walkT: 0 }; }
-    if (w.wait > 0) { w.wait -= dt; continue; }
-    if (w.path.length) { const [tc, tr] = w.path[0], dx = tc - w.c, dy = tr - w.r, d = Math.hypot(dx, dy), sp = 1.3 * dt; w.walkT += dt; if (Math.abs(dx - dy) > 0.01) w.dir = dx - dy > 0 ? 1 : -1; if (d <= sp) { w.c = tc; w.r = tr; w.path.shift(); if (!w.path.length) w.wait = 1.5 + rng() * 3; } else { w.c += dx / d * sp; w.r += dy / d * sp; } continue; }
+    if (w.wait > 0) { w.wait -= dt; w.workT = (w.workT || 0) + dt; continue; }
+    if (w.path.length) { const [tc, tr] = w.path[0], dx = tc - w.c, dy = tr - w.r, d = Math.hypot(dx, dy), sp = 1.3 * dt; w.walkT += dt; if (Math.abs(dx - dy) > 0.01) w.dir = dx - dy > 0 ? 1 : -1; if (d <= sp) { w.c = tc; w.r = tr; w.path.shift(); if (!w.path.length) { w.wait = tune.techStayMin + rng() * (tune.techStayMax - tune.techStayMin); w.dur = w.wait; w.workT = 0; } } else { w.c += dx / d * sp; w.r += dy / d * sp; } continue; }
     const m = b.machines[Math.floor(rng() * Math.max(1, b.machines.length))], to = m ? nearWalkable(m, [Math.floor(w.c), Math.floor(w.r)]) : cells[Math.floor(rng() * cells.length)];
-    w.path = to ? bfs([Math.floor(w.c), Math.floor(w.r)], to) : []; if (!w.path.length) w.wait = 2;
+    w.path = to ? bfs([Math.floor(w.c), Math.floor(w.r)], to) : []; w.tgt = m && to ? m : null; w.dur = 0; w.workT = 0; if (!w.path.length) w.wait = 2;
   }
 }
 function noahScreen() { const n = state.noahW; if (!n || !F || n.b !== F.id || state.town) return null; const p = iso(n.c, n.r, 0); return toScreen(p[0], p[1]); }
@@ -5505,7 +5538,7 @@ function drawWorld(t) {
   for (const k of F.trucks || []) objs.push({ d: k.c + k.r + 0.8, f: () => drawTruck(k, t) });
   for (const [wid, w] of Object.entries(F.itw || {})) if (atWork && !w.hidden) objs.push({ d: w.c + w.r + 0.01, f: () => {
     const p = iso(w.c, w.r, 0), moving = w.path.length > 0, step = moving ? Math.floor(w.walkT * 6) % 2 : 0;
-    if (!drawPerson('it', wid, p[0], p[1], { flip: w.dir > 0, moving, walkT: w.walkT, work: !moving, t })) { ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(p[0] - 9, p[1] - 2, 18, 4); sprite(moving ? (step ? 'walk1' : 'walk0') : (Math.sin(t * 7) > 0 ? 'work' : 'walk0'), p[0], p[1] - step, 2, w.dir < 0, IT_PAL); }
+    if (!drawPerson('it', wid, p[0], p[1], { flip: w.dir > 0, moving, walkT: w.walkT, work: !moving, t, ...(!moving ? actOf(w, 'it', wid) : {}) })) { ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(p[0] - 9, p[1] - 2, 18, 4); sprite(moving ? (step ? 'walk1' : 'walk0') : (Math.sin(t * 7) > 0 ? 'work' : 'walk0'), p[0], p[1] - step, 2, w.dir < 0, IT_PAL); }
     if (!moving && w.check) { const [sx, sy] = [p[0] + 10, p[1] - 44]; rrect(sx - 11, sy - 11, 22, 20, 5, '#fff', '#2f7fb0', 1.5); phaseIcon(w.check === 'mach' ? 1 : 2, sx, sy - 1, 0.7, '#2f7fb0'); }
   } });
   { const n = state.noahW; if (n && n.b === F.id) objs.push({ d: n.c + n.r + 0.02, f: () => { // ChiefTech Noah on his rounds
@@ -5515,7 +5548,7 @@ function drawWorld(t) {
   } }); }
   if (atWork) for (const [wid, w] of Object.entries(F.techw || {})) objs.push({ d: w.c + w.r + 0.01, f: () => { // technicians (no floating wrench over their heads: the work pose shows the job)
     const p = iso(w.c, w.r, 0), step = w.path.length ? Math.floor(w.walkT * 6) % 2 : 0;
-    if (!drawPerson('tech', wid, p[0], p[1], { flip: w.dir > 0, moving: !!w.path.length, walkT: w.walkT, work: !w.path.length, t })) { ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(p[0] - 9, p[1] - 2, 18, 4); sprite(w.path.length ? (step ? 'walk1' : 'walk0') : (Math.sin(t * 7) > 0 ? 'work' : 'walk0'), p[0], p[1] - step, 2, w.dir < 0, TECH_PAL); }
+    if (!drawPerson('tech', wid, p[0], p[1], { flip: w.dir > 0, moving: !!w.path.length, walkT: w.walkT, work: !w.path.length, t, ...(!w.path.length ? actOf(w, 'tech', wid) : {}) })) { ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(p[0] - 9, p[1] - 2, 18, 4); sprite(w.path.length ? (step ? 'walk1' : 'walk0') : (Math.sin(t * 7) > 0 ? 'work' : 'walk0'), p[0], p[1] - step, 2, w.dir < 0, TECH_PAL); }
   } });
   { const P = entryPath(F); if (P) for (const q of P.deco) objs.push({ d: q.c + q.r, f: () => q.k === 'plant' ? drawBld('plant', q.c - 0.22, q.r - 0.22, 0.44, 0.44) : drawFlowers(q.c, q.r, 2) }); } // plants and flowers along the path to the staff door, in depth order with the staff room so none slips under its door
   for (const [wid, w] of Object.entries(F.idlew || {})) if (atWork && !w.hidden) objs.push({ d: w.c + w.r + 0.01, f: () => { // the people with no machine just now
