@@ -3117,22 +3117,50 @@ function gearIcon(x, y, s, col) {
   ctx.closePath(); ctx.fillStyle = col; ctx.fill(); ctx.strokeStyle = shade(col, 0.6); ctx.lineWidth = 1.5; ctx.stroke();
   ctx.beginPath(); ctx.arc(0, 0, 4, 0, Math.PI * 2); ctx.fillStyle = '#4a2f1d'; ctx.fill(); ctx.restore();
 }
-function toolIcon(key, x, y, s) {
-  ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.lineJoin = 'round';
-  if (key === 'W') { // wrench
-    ctx.rotate(-0.7); rrect(-3, -4, 6, 26, 3, '#b8c0c7', '#4a525a', 1.5);
-    ctx.beginPath(); ctx.moveTo(-9, -16); ctx.lineTo(-9, -6); ctx.lineTo(9, -6); ctx.lineTo(9, -16); ctx.lineTo(4, -16); ctx.lineTo(4, -10); ctx.lineTo(-4, -10); ctx.lineTo(-4, -16); ctx.closePath();
-    ctx.fillStyle = '#d0d6dc'; ctx.fill(); ctx.strokeStyle = '#4a525a'; ctx.stroke();
-    rrect(-3, 8, 6, 12, 2, '#d8433a');
-  } else if (key === 'C') { // crimper pliers
-    ctx.fillStyle = '#d8433a'; ctx.strokeStyle = '#6a1e18'; ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.moveTo(-3, 0); ctx.lineTo(-10, 20); ctx.lineTo(-5, 21); ctx.lineTo(1, 2); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#3d8fd6'; ctx.beginPath(); ctx.moveTo(3, 0); ctx.lineTo(10, 20); ctx.lineTo(5, 21); ctx.lineTo(-1, 2); ctx.closePath(); ctx.fill(); ctx.stroke();
-    rrect(-7, -16, 14, 16, 3, '#9aa4ad', '#3a4148', 1.5); ctx.fillStyle = '#3a4148'; ctx.fillRect(-4, -12, 8, 3);
-  } else { // tester
-    rrect(-11, -16, 22, 32, 4, '#f2c230', '#6a5410', 1.5);
-    rrect(-7, -12, 14, 9, 2, '#1b2229'); ctx.fillStyle = '#5be38f'; ctx.fillRect(-5, -9, 7, 3);
-    ctx.beginPath(); ctx.arc(0, 6, 5, 0, Math.PI * 2); ctx.fillStyle = '#4a2f1d'; ctx.fill(); line([0, 6], [3, 3], '#f2c230', 1.5);
+function toolIcon(key, x, y, s) { // the three tools of the minigames, drawn in code with shading: torque wrench, crimping pliers, digital tester. Same box as before (about 24 x 46), centre on (x, y)
+  const grad = (x0, y0, x1, y1, st) => { const g = ctx.createLinearGradient(x0, y0, x1, y1); st.forEach(([o, c]) => g.addColorStop(o, c)); return g; };
+  const chrome = (x0, x1) => grad(x0, 0, x1, 0, [[0, '#6c767e'], [0.28, '#f1f4f6'], [0.55, '#b5bfc7'], [1, '#59626a']]);
+  const stroke = (pts, col, w) => { ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); pts.slice(1).forEach(p => p.length === 4 ? ctx.quadraticCurveTo(p[0], p[1], p[2], p[3]) : ctx.lineTo(p[0], p[1])); ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.stroke(); };
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  if (key === 'W') { // torque wrench: ratchet head, chrome shaft with a scale window, ribbed red grip
+    ctx.rotate(-0.7);
+    rrect(-3.4, -8, 6.8, 20, 2.2, chrome(-3.4, 3.4), '#3d454c', 1.2); // shaft
+    rrect(-2.5, -1, 5, 8.5, 1.2, '#1c2228', '#0d1115', 0.8); ctx.fillStyle = '#ffd24a'; for (let k = 0; k < 4; k++) ctx.fillRect(-1.7, 0.2 + k * 1.8, k % 2 ? 1.6 : 2.6, 0.6); // the scale
+    ctx.fillStyle = '#e24b3f'; ctx.fillRect(-2, 4.1, 4, 0.7); // pointer
+    rrect(-4.7, 11, 9.4, 14, 3.6, grad(-4.7, 0, 4.7, 0, [[0, '#7c1d17'], [0.3, '#e65a4d'], [0.6, '#c13a2f'], [1, '#6a1712']]), '#4a0f0b', 1.3); // grip
+    ctx.strokeStyle = 'rgba(40,5,3,0.4)'; ctx.lineWidth = 0.8; for (let yy = 13; yy < 24; yy += 2.4) { ctx.beginPath(); ctx.moveTo(-4.2, yy); ctx.lineTo(4.2, yy + 0.7); ctx.stroke(); }
+    rrect(-3.3, 24, 6.6, 3, 1.4, chrome(-3.3, 3.3), '#3d454c', 1); // end cap
+    rrect(-4.8, -12, 9.6, 6.5, 2, chrome(-4.8, 4.8), '#3d454c', 1.2); // neck
+    const hg = ctx.createRadialGradient(-3, -21, 1, 0, -18, 11); [[0, '#ffffff'], [0.4, '#d3dadf'], [1, '#7b858d']].forEach(([o, c]) => hg.addColorStop(o, c));
+    ctx.beginPath(); ctx.arc(0, -18, 9, 0, Math.PI * 2); ctx.fillStyle = hg; ctx.fill(); ctx.strokeStyle = '#363e45'; ctx.lineWidth = 1.5; ctx.stroke(); // ratchet head
+    ctx.beginPath(); for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3 + Math.PI / 6; ctx.lineTo(Math.cos(a) * 5.2, -18 + Math.sin(a) * 5.2); } ctx.closePath(); ctx.fillStyle = '#2a3036'; ctx.fill(); ctx.strokeStyle = '#8f9aa2'; ctx.lineWidth = 0.8; ctx.stroke(); // the socket
+    rrect(-1.9, -19.9, 3.8, 3.8, 0.6, '#aab4bb', '#1a1f24', 0.8); // square drive
+    ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(0, -18, 7.2, Math.PI * 1.1, Math.PI * 1.55); ctx.stroke(); // glint
+  } else if (key === 'C') { // crimping pliers: grey head with a die and jaws, two curved handles with rubber grips, pivot rivet
+    const hand = (sx, dark, mid, light) => {
+      stroke([[sx * 1.2, 2], [sx * 4, 11, sx * 6.2, 15.5]], '#2e353b', 5.2); stroke([[sx * 1.2, 2], [sx * 4, 11, sx * 6.2, 15.5]], '#a3adb5', 3.6); // metal arm
+      stroke([[sx * 5.4, 13.5], [sx * 7.4, 18, sx * 9.2, 22.5]], dark, 8); stroke([[sx * 5.4, 13.5], [sx * 7.4, 18, sx * 9.2, 22.5]], mid, 6); stroke([[sx * 4.6 - sx * 0.6, 13.8], [sx * 6.6 - sx * 0.6, 18, sx * 8.2 - sx * 0.6, 22]], light, 1.6); // rubber grip and its shine
+    };
+    hand(-1, '#5d1812', '#d8433a', '#ff9a8e'); hand(1, '#143e66', '#3d8fd6', '#a9d8ff');
+    ctx.beginPath(); ctx.moveTo(-8, -3); ctx.lineTo(-8.5, -13); ctx.quadraticCurveTo(-8, -17.5, -3, -18); ctx.lineTo(3, -18); ctx.quadraticCurveTo(8, -17.5, 8.5, -13); ctx.lineTo(8, -3); ctx.quadraticCurveTo(7, 3.5, 0, 4); ctx.quadraticCurveTo(-7, 3.5, -8, -3); ctx.closePath(); // the head
+    ctx.fillStyle = grad(-8.5, 0, 8.5, 0, [[0, '#59626a'], [0.3, '#c9d1d7'], [0.6, '#98a3ab'], [1, '#4a535b']]); ctx.fill(); ctx.strokeStyle = '#2b3238'; ctx.lineWidth = 1.4; ctx.stroke();
+    rrect(-5, -17.5, 10, 7.5, 1.8, '#1f252b', '#0c1013', 0.8); // the jaw opening
+    ctx.fillStyle = '#7e8a93'; ctx.beginPath(); ctx.moveTo(-3.6, -10.2); ctx.lineTo(-3.6, -13.2); ctx.lineTo(-1.8, -14.8); ctx.lineTo(-1.8, -10.2); ctx.closePath(); ctx.fill(); ctx.beginPath(); ctx.moveTo(3.6, -10.2); ctx.lineTo(3.6, -13.2); ctx.lineTo(1.8, -14.8); ctx.lineTo(1.8, -10.2); ctx.closePath(); ctx.fill(); // the two crimping dies
+    ctx.fillStyle = '#c8803a'; ctx.fillRect(-0.9, -16.5, 1.8, 4.5); // a copper wire end in the dies
+    ctx.strokeStyle = '#3a4248'; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(-6.4, -7); ctx.lineTo(6.4, -7); ctx.stroke(); // seam
+    const rv = ctx.createRadialGradient(-0.6, 0.6, 0.3, 0, 1.6, 3); rv.addColorStop(0, '#ffffff'); rv.addColorStop(1, '#6d7780'); ctx.beginPath(); ctx.arc(0, 1.4, 2.6, 0, Math.PI * 2); ctx.fillStyle = rv; ctx.fill(); ctx.strokeStyle = '#2b3238'; ctx.lineWidth = 1; ctx.stroke(); // pivot rivet
+    ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-6.5, -4); ctx.lineTo(-6.8, -12.5); ctx.stroke(); // glint on the head
+  } else { // digital tester: yellow body with dark rubber corners, green screen with digits, dial with ticks, three sockets
+    rrect(-12.5, -17.5, 25, 35, 5, grad(0, -17.5, 0, 17.5, [[0, '#ffe066'], [0.5, '#f2c230'], [1, '#c99414']]), '#5a430a', 1.6);
+    ctx.fillStyle = '#272c32'; [[-12.5, -17.5], [8.5, -17.5], [-12.5, 13.5], [8.5, 13.5]].forEach(([cx, cy]) => { rrect(cx + 0.2, cy + 0.2, 3.6, 3.6, 1.4, '#272c32'); }); // rubber corners
+    rrect(-9.6, -14.6, 19.2, 29.2, 3, '#2a3036', '#0f1316', 1); // the bezel
+    rrect(-7.6, -12.6, 15.2, 9.4, 1.6, grad(0, -12.6, 0, -3.2, [[0, '#c4f2bd'], [1, '#86d58c']]), '#0f1316', 0.9); // the screen
+    ctx.fillStyle = '#17361d'; ctx.font = 'bold 5.2px monospace'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillText('4.20', 6.8, -7.9); ctx.fillStyle = '#2b5d33'; ctx.font = 'bold 2.6px monospace'; ctx.textAlign = 'left'; ctx.fillText('V', -6.6, -4.6); // the reading
+    ctx.fillStyle = 'rgba(255,255,255,0.28)'; ctx.beginPath(); ctx.moveTo(-7.6, -12.6); ctx.lineTo(0, -12.6); ctx.lineTo(-4.8, -3.2); ctx.lineTo(-7.6, -3.2); ctx.closePath(); ctx.fill(); // glare
+    ctx.strokeStyle = '#d9dee2'; ctx.lineWidth = 0.9; for (let k = 0; k < 9; k++) { const a = Math.PI * (0.8 + k * 0.175); ctx.beginPath(); ctx.moveTo(Math.cos(a) * 7.4, 3.6 + Math.sin(a) * 7.4); ctx.lineTo(Math.cos(a) * 8.6, 3.6 + Math.sin(a) * 8.6); ctx.stroke(); } // dial ticks
+    const dg = ctx.createRadialGradient(-1.6, 2, 0.5, 0, 3.6, 7); dg.addColorStop(0, '#6a727a'); dg.addColorStop(1, '#1e2328'); ctx.beginPath(); ctx.arc(0, 3.6, 6, 0, Math.PI * 2); ctx.fillStyle = dg; ctx.fill(); ctx.strokeStyle = '#0c0f12'; ctx.lineWidth = 1; ctx.stroke(); // the dial
+    ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(0, 3.6); ctx.lineTo(3.4, 0.2); ctx.stroke(); ctx.beginPath(); ctx.arc(0, 3.6, 1.3, 0, Math.PI * 2); ctx.fillStyle = '#c7ced4'; ctx.fill(); // the pointer
+    [[-5.2, '#b3322a'], [0, '#1a1e22'], [5.2, '#d8d8d8']].forEach(([cx, col]) => { ctx.beginPath(); ctx.arc(cx, 12.2, 2.3, 0, Math.PI * 2); ctx.fillStyle = '#0c0f12'; ctx.fill(); ctx.beginPath(); ctx.arc(cx, 12.2, 1.3, 0, Math.PI * 2); ctx.fillStyle = col; ctx.fill(); }); // sockets
   }
   ctx.restore();
 }
