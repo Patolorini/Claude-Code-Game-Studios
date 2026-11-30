@@ -55,6 +55,8 @@ let ctx = canvas.getContext('2d'); // swapped for the low-resolution world canva
 const pcan = document.createElement('canvas'), pctx = pcan.getContext('2d');
 let VIEW_R = 1, VIEW_K = 1, RES = 1; // RES: share of the screen's pixels drawn, lowered by itself when frames come too slowly
 const SMALL = () => VIEW_K < tune.phoneBelow; // a phone-sized screen: the 1280×720 layout is shown small
+const PTCH = () => Math.max(60, Math.min(96, Math.ceil(tune.phoneHalf / VIEW_K))); // phone layout: centre-to-centre distance of neighbouring buttons, in layout px (a finger's safe half box = half of it, in dp)
+const PTXT = (dp = tune.phoneText) => Math.min(22, Math.ceil(dp / VIEW_K)); // (never past 22 layout px: the boxes are a fixed size, so on a very small screen the text must stop growing) // phone layout: a text size in layout px for a size in dp
 function fit() { // fills the window at any size and pixel ratio
   const k = Math.min(innerWidth / W, innerHeight / H); VIEW_K = k;
   const s = PIXEL ? Math.max(1, Math.floor(k)) : k;
@@ -375,9 +377,9 @@ let ui = { buttons: [], named: {} };
 let confirmNew = 0;
 const MAIN_KEY = 'fabbricaCNC_v9', TEST_KEY = 'fabbricaCNC_v9_prova'; let SAVE_KEY = MAIN_KEY; // the trial game keeps its own save
 
-function reset() {
+function reset(world) { // world: the seed to keep (a loaded save's, or the one the title already started working out); none draws a new one
   seed = Number(params.get('seed')) || CONFIG.seed;
-  const ws = Number(params.get('world')) || (Math.floor(Date.now() % 900000) + 1); // the world seed is drawn once per new game and saved
+  const ws = Number(params.get('world')) || (world !== undefined ? world : Math.floor(Date.now() % 900000) + 1); // the world seed is drawn once per new game and saved
   state = { worldSeed: ws,
     t: 0, score: 0, gained: '',
     coins: tune.startCoins, xp: 0, level: 1, sold: 0, earned: 0,
@@ -579,7 +581,7 @@ function loadFrom(raw) { // builds the game from one saved text; false (the game
   while (d.v < SAVE_VERSION && SAVE_MIGRATIONS[d.v]) { const from = d.v; d = SAVE_MIGRATIONS[from](d); d.v = from + 1; }
   if (d.v !== SAVE_VERSION) return false; // older with no migration, or written by a newer app than this one
   d = cleanSave(d); if (!d) return false;
-  reset(); state.buildings = [];
+  reset(d.worldSeed || 0); state.buildings = [];
   Object.assign(state, { coins: d.coins, xp: d.xp, level: d.level, sold: d.sold, earned: d.earned || 0, tools: d.tools, crew: d.crew || [], found: d.found, t: d.t || 0, siteStart: d.siteStart || 0, goal: d.goal, nextId: d.nextId, entered: !!d.entered, welcome: 0 });
   state.worldSeed = d.worldSeed || 0; setWorld(state.worldSeed); // the same world as when it was saved
   state.guideHidden = !!d.guideHidden; state.jobs = d.jobs || null; state.jobsDone = d.jobsDone || 0; state.hired = d.hired || 0; state.skipLast = d.skipLast ?? null; state.ledger = d.ledger || null; if (state.ledger) state.ledger.last = state.coins; state.seenRec = d.seenRec || []; state.howSeen = d.howSeen || [];
@@ -2446,6 +2448,9 @@ function placeAt(c, r) {
   if (!canPlaceAt(c, r, P)) { sfx.wrong(); return toast(P.kind === 'mach' ? `Qui non ci sta: serve lo spazio della macchina più ${tune.machGap === 1 ? 'una casella libera' : tune.machGap + ' caselle libere'} intorno, lontano dalle altre macchine` : 'Qui non c\'è spazio: scegli una cella libera', '#ffb35b'); }
   const old = cellAt(c, r);
   const dir = P.dir;
+  if (P.mv) { // moving a rack or a PC that is already there: it keeps what it was paid, no cost
+    const o = P.mv; clearCell(o.c, o.r); setCell(c, r, { ...o, c, r, dir: P.kind === 'rack' ? (dir || 0) : o.dir }); state.placing = null; sfx.clack(); save(); return toast(P.kind === 'rack' ? 'Rack spostato' : 'Postazione PC spostata', '#bfe3ff');
+  }
   if (P.m) { // moving a machine that is already built
     clearMachineCells(P.m); P.m.c = c; P.m.r = r; P.m.dir = dir; P.m.cur = null; P.m.out = null;
     placeMachineCells(P.m); state.placing = null; sfx.clack(); save();
@@ -2678,6 +2683,39 @@ function afterResult() {
   else toast(mg.better ? 'Configurazione migliorata!' : 'Tenuta la configurazione migliore', '#bfe3ff');
 }
 // ---- Network: choose which machines to connect, then one cable minigame for all of them ----
+function rackAtScreen(sx, sy, strict) { // the rack or PC whose picture is under this tap: the footprint raised to the height of the picture, the one in front wins
+  if (!F) return null; const [wx, wy] = toWorld(sx, sy); let best = null, bd = -1e9;
+  for (const o of Object.values(F.grid)) {
+    if (!o || (o.kind !== 'rack' && o.kind !== 'pc')) continue;
+    const hw = o.kind === 'rack' ? [0, 0.22, 0.3, 0.36][rackSize(o)] : 0.3, side = 2 * hw + 0.12, c0 = o.c + 0.5 - hw - 0.06, r0 = o.r + 0.5 - hw - 0.06;
+    const im = o.kind === 'rack' ? hdImg('rack' + rackSize(o) + '.png') : null, dw = side * 2 * TW / 2, H = im ? im.naturalHeight * dw / im.naturalWidth : 40, pts = [];
+    for (const [c, r] of [[c0, r0], [c0 + side, r0], [c0 + side, r0 + side], [c0, r0 + side]]) pts.push(iso(c, r, 0), iso(c, r, H));
+    const hull = hullOf(pts), pad = strict ? -1 : (SMALL() ? tune.phoneTouch / 2 / VIEW_K : 7) / cam.zoom; // a finger's slop round the picture (in world px)
+    if (inPoly(hull, wx, wy) || distToPoly(hull, wx, wy) <= pad) { const d = o.c + o.r + (inPoly(hull, wx, wy) ? 100 : 0); if (d > bd) { best = o; bd = d; } } // inside the picture beats near it; then the one in front
+  }
+  return best;
+}
+function distToPoly(poly, x, y) { let m = 1e9; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[j], b = poly[i], vx = b[0] - a[0], vy = b[1] - a[1], L2 = vx * vx + vy * vy || 1e-9, t = Math.max(0, Math.min(1, ((x - a[0]) * vx + (y - a[1]) * vy) / L2)); m = Math.min(m, Math.hypot(x - a[0] - vx * t, y - a[1] - vy * t)); } return m; }
+function rackCell() { const o = F && state.rackSel ? F.grid[state.rackSel] : null; return o && (o.kind === 'rack' || o.kind === 'pc') ? o : null; }
+function rackMove(o) { state.panel = null; state.tool = null; state.placing = { kind: o.kind, size: o.size, cost: 0, dir: o.dir || 0, rotated: false, mv: o }; sfx.click(); }
+function rackTurn(o) { o.dir = ((o.dir || 0) + 1) % 2; GRID_V++; sfx.clack(); save(); toast('Rack ruotato', '#bfe3ff'); }
+function rackSell(o) {
+  const refund = Math.round((o.paid || 0) * tune.sellRefund), name = o.kind === 'rack' ? RACKS[rackSize(o)].name : 'Postazione PC';
+  clearCell(o.c, o.r); state.coins += refund; state.panel = null; state.rackSel = null; state.rackSure = false; sfx.coin(); save();
+  toast(`${name} venduto${refund ? `: +${fmt(refund)} monete` : ''}`, '#7ef0a0');
+}
+function drawRackMenu(t) { // tap on a rack or a PC: connect the machines, move, turn, sell
+  const o = rackCell(); if (!o) { state.panel = null; return; }
+  const isRack = o.kind === 'rack', name = isRack ? RACKS[rackSize(o)].name : 'Postazione PC', refund = Math.round((o.paid || 0) * tune.sellRefund);
+  const ph = SMALL() ? 1.15 : 1, bh = Math.round(60 * ph), P = panelFrame(name, 640, 150 + (isRack ? 4 : 3) * (bh + 12) + 20, () => { state.panel = null; state.rackSure = false; });
+  if (isRack) text(`collega fino a ${tune['rack' + rackSize(o) + 'Cap']} macchine · ${netLinked(F).length} collegate`, P.x + P.w / 2, P.y + 92, 15, '#9fb7cf');
+  else text('Il posto dell\'informatico: da qui controlla la rete', P.x + P.w / 2, P.y + 92, 15, '#9fb7cf');
+  let y = P.y + 118; const x = P.x + 40, w = P.w - 80;
+  button('Collega le macchine', x, y, w, bh, () => openNetPick(), { color: '#5bc7ff', size: 20, name: 'rackLink' }); y += bh + 12;
+  button('Sposta', x, y, w, bh, () => rackMove(o), { color: '#e6e1d3', size: 20, name: 'rackMove' }); y += bh + 12;
+  if (isRack) { button('Ruota di 90°', x, y, w, bh, () => rackTurn(o), { color: '#ffd36a', size: 20, name: 'rackTurn' }); y += bh + 12; }
+  button(state.rackSure ? `Sicuro? Tocca ancora · +${fmt(refund)}` : `Vendi · +${fmt(refund)} monete`, x, y, w, bh, () => { if (!state.rackSure) { state.rackSure = true; return; } rackSell(o); }, { color: '#ff8a7a', size: 20, name: 'rackSell' });
+}
 function openNetPick(ids) {
   if (state.level < tune.rackLvl) return toast(`Il Rack di rete si sblocca al livello ${tune.rackLvl}`, '#ffb35b');
   const ms = F.machines.filter(m => m.phase >= 2);
@@ -3087,6 +3125,7 @@ function button(label, x, y, w, h, fn, o = {}) {
   scrollText(label, x + w / 2, y + h / 2 + 1, w - 14, o.size || 20, en ? (o.textColor || '#2b2410') : '#b5bcc3');
   btn(x, y, w, h, () => { sfx.click(); fn(); }, o.name);
 }
+const PHONE_PANELS = new Set(['office', 'crew', 'calendar']); // panels that have their own phone layout (their corner buttons are bigger)
 function panelFrame(title, w, h, onClose) {
   ctx.fillStyle = 'rgba(8,12,18,0.6)'; ctx.fillRect(0, 0, W, H);
   btn(0, 0, W, H, () => {}); // blocks taps below the panel
@@ -3099,13 +3138,13 @@ function panelFrame(title, w, h, onClose) {
   text(title, x + w / 2, y + 31, 28, '#fff');
   if (onClose && NAV_PANELS.has(state.panel) && panelStack.length) { // the way back: to the window you came from
     rrect(x + 12, y + 10, 46, 40, 10, '#2f6fb0', '#183a5c', 2); line([x + 43, y + 20], [x + 27, y + 30], '#fff', 4); line([x + 27, y + 30], [x + 43, y + 40], '#fff', 4);
-    btn(x + 6, y + 4, 58, 52, () => { sfx.click(); panelBack(); }, 'back');
+    if (SMALL() && PHONE_PANELS.has(state.panel)) btn(x, y, 76, 64, () => { sfx.click(); panelBack(); }, 'back'); else btn(x + 6, y + 4, 58, 52, () => { sfx.click(); panelBack(); }, 'back'); // on a phone the hit box is the whole corner
   }
   if (onClose) {
     const cx = x + w - 52, cy = y + 10;
     rrect(cx, cy, 40, 40, 10, '#d8433a', '#7a2620', 2);
     line([cx + 12, cy + 12], [cx + 28, cy + 28], '#fff', 4); line([cx + 28, cy + 12], [cx + 12, cy + 28], '#fff', 4);
-    btn(cx - 6, cy - 6, 52, 52, () => { sfx.click(); onClose(); }, 'close');
+    if (SMALL() && PHONE_PANELS.has(state.panel)) btn(cx - 22, y, 74 + 12, 64, () => { sfx.click(); onClose(); }, 'close'); else btn(cx - 6, cy - 6, 52, 52, () => { sfx.click(); onClose(); }, 'close');
   }
   return { x, y, w, h };
 }
@@ -3241,11 +3280,18 @@ function drawBottomBar(t) {
   const sep = x => { ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(x, y0 + 14, 2, BAR_H - 28); };
   // view: zoom and the game menu
   const small = (x, y, lab, fn, name, up = 0, down = 0) => { rrect(x, y, 40, 38, 9, T.panel, T.edge, 1.5); text(lab, x + 20, y + 19, 20, '#fff'); btn(x - (SMALL() ? 4 : 0), y - up, 40 + (SMALL() ? 8 : 0), 38 + up + down, fn, name); }; // on a phone the hit areas reach to the edges of the bar and of the screen
+  let x = 120;
+  if (SMALL()) { // phone: zoom in, zoom out and menu are three full-height buttons a finger apart
+    const big = (bx, lab, fn, name) => { rrect(bx, by, 72, bh, 9, T.panel, T.edge, 1.5); text(lab, bx + 36, by + bh / 2, 40, '#fff'); btn(bx, by, 76, bh + 12, fn, name); };
+    big(12, '+', () => setZoom(cam.zoom * 1.2), 'hud0'); big(92, '-', () => setZoom(cam.zoom / 1.2), 'hud1');
+    rrect(172, by, 72, bh, 9, T.panel, T.edge, 1.5); rrect(190, by + 10, 11, 28, 1, '#fff'); rrect(215, by + 10, 11, 28, 1, '#fff'); scrollText('Menu', 208, by + bh - 17, 64, PTXT(8), '#fff');
+    btn(172, by, 76, bh + 12, () => { scene = 'pause'; confirmNew = 0; }, 'hud2'); sep(256); x = 268;
+  } else {
   small(12, by, '+', () => setZoom(cam.zoom * 1.2), 'hud0', SMALL() ? 10 : 0, SMALL() ? 3 : 0); small(12, by + 44, '-', () => setZoom(cam.zoom / 1.2), 'hud1', SMALL() ? 3 : 0, SMALL() ? 10 : 0);
   rrect(58, by, 44, bh, 9, T.panel, T.edge, 1.5); rrect(70, by + 24, 7, 22, 1, '#fff'); rrect(83, by + 24, 7, 22, 1, '#fff'); text('Menu', 80, by + bh - 12, 11, '#fff');
   btn(58, by, 44, bh, () => { scene = 'pause'; confirmNew = 0; }, 'hud2');
   sep(110);
-  let x = 120;
+  }
   if (!town) { // working on the floor: the five panels first, then the demolish tool
     const nd = jobNeeds(F).length, low = whTotal(F) < whCap(F) * tune.autoBelow && !onOrder(F);
     [['crew', 'Squadra', 'Q', (cx, cy) => { if (!personIcon('mag', 1, cx - 18, cy + 20, 38, true) || !personIcon('it', 0, cx + 18, cy + 20, 38) || !personIcon('mach', 0, cx, cy + 22, 40)) { sprite('walk0', cx - 18, cy + 18, 2, false, OP_PAL); sprite('walk0', cx, cy + 18, 2, false, MAG_PAL); sprite('walk0', cx + 18, cy + 18, 2, false, IT_PAL); } }, nd ? '!' : ''],
@@ -3261,11 +3307,24 @@ function drawBottomBar(t) {
   }
   barButton(x, by, 100, bh, town ? 'Rientra' : 'Città', 'E', (cx, cy) => cityIcon(cx, cy, town), toggleTown, 'townBtn', { on: town }); x += 112;
   // which site you are in, and the way to the others
-  const sw = W - 12 - 150 - 12 - x;
+  const negW = SMALL() ? 116 : 150, sw = W - 12 - negW - 12 - x;
   if (sw > 140) drawSiteSwitch(x, by, sw, bh);
-  if (!town) barButton(W - 162, by, 150, bh, 'Negozio', 'B', (cx, cy) => machineIcon('T', cx, cy + 4, 0.6), () => { sfx.click(); openPanel('shop'); state.shopTab = 0; }, 'shop', { hot: true });
+  if (!town) barButton(W - 12 - negW, by, negW, bh, 'Negozio', 'B', (cx, cy) => machineIcon('T', cx, cy + 4, 0.6), () => { sfx.click(); openPanel('shop'); state.shopTab = 0; }, 'shop', { hot: true });
+}
+function drawSiteSwitchPhone(x, y, w, h) { // phone: wide arrows, the name slides inside its box when it is long
+  const T = HT(), n = state.buildings.length, fc = freeCells(), i = state.buildings.indexOf(F), aw = n > 1 ? 56 : 0, bx = x + aw + 4, bw = w - 2 * aw - 8;
+  rrect(x, y, w, h, 12, T.panel, T.edge, 2);
+  scrollText(`Sede ${i + 1}/${n} · cap. ${F.stage + 1}`, bx + bw / 2, y + 17, bw, PTXT(9), T.edge);
+  scrollText(F.name, bx + bw / 2, y + h / 2 + 2, bw, PTXT(11), '#fff');
+  scrollText(`${fc} celle libere`, bx + bw / 2, y + h - 17, bw, PTXT(9), fc <= 3 ? '#ffb3a8' : '#cfd6dd');
+  if (n > 1) for (const [dx, d] of [[0, -1], [w - aw, 1]]) {
+    rrect(x + dx + 4, y + 6, aw - 8, h - 12, 8, T.btn, '#1b1b1b', 1.5);
+    const cx = x + dx + aw / 2, cy = y + h / 2; poly(d < 0 ? [[cx + 8, cy - 14], [cx - 8, cy], [cx + 8, cy + 14]] : [[cx - 8, cy - 14], [cx + 8, cy], [cx - 8, cy + 14]], T.btnText);
+    btn(x + dx, y, aw, h + 12, () => switchSite(d), d < 0 ? 'sitePrev' : 'siteNext');
+  }
 }
 function drawSiteSwitch(x, y, w, h) { // the name of this site, free cells, and arrows to the other sites you own
+  if (SMALL()) return drawSiteSwitchPhone(x, y, w, h);
   const T = HT(), n = state.buildings.length, fc = freeCells(), i = state.buildings.indexOf(F);
   rrect(x, y, w, h, 12, T.panel, T.edge, 2);
   text(`Sede ${i + 1}/${n} · cap. ${F.stage + 1}`, x + w / 2, y + 16, 12, T.edge);
@@ -3320,10 +3379,10 @@ function drawGoalChip(t, LX) { // a small button under the level; tap it to read
   wrapText(msg, bx + 15, y + 62, bw - 30, 16, '#fff', 22, 'left');
   btn(bx, y + 40, bw, 22 + lines * 22, () => { state.goalOpen = false; sfx.click(); });
 }
-function openPanel(id) { if (id === 'store') state.storeSeen = true; state.supMat = null; state.fromSchema = false; if (id === 'store' || id === 'office') state.whSite = F ? F.id : null; if (id === 'crew') { state.crewSite = F ? F.id : null; state.movePick = null; state.jobPick = null; } if (id === 'skills') { state.webView = 'map'; state.webPan = { x: 0, y: 0 }; } state.panel = id; state.placing = null; state.tool = null; state.demo = null; state.wtool = null; state.wplacing = null; }
+function openPanel(id) { state.rackSure = false; if (id === 'store') state.storeSeen = true; state.supMat = null; state.fromSchema = false; if (id === 'store' || id === 'office') state.whSite = F ? F.id : null; if (id === 'crew') { state.crewSite = F ? F.id : null; state.movePick = null; state.jobPick = null; } if (id === 'skills') { state.webView = 'map'; state.webPan = { x: 0, y: 0 }; } state.panel = id; state.placing = null; state.tool = null; state.demo = null; state.wtool = null; state.wplacing = null; }
 
 /* back through the menus: a window opened from another one (Ufficio > Magazzino, Schema > Ricette, ...) remembers where it came from; the arrow at the top left of the window, and Esc, go back one step, the red cross closes everything */
-const NAV_PANELS = new Set(['store', 'office', 'recipes', 'schema', 'skills', 'tools', 'crew', 'shop', 'ledger', 'power', 'calendar']);
+const NAV_PANELS = new Set(['store', 'office', 'recipes', 'schema', 'skills', 'tools', 'crew', 'shop', 'ledger', 'power', 'calendar', 'rack', 'netpick']);
 let panelStack = [], lastPanel = null, goingBack = false;
 function trackPanels() { // called every frame of play: sees which window is open now and keeps the way back
   const p = state.panel; if (p === lastPanel) return;
@@ -3437,9 +3496,51 @@ function callCrew(b) { // fill a site: first those waiting, then the free people
   sfx.click(); save();
   toast(moved ? `${moved} ${moved === 1 ? 'persona arriva' : 'persone arrivano'} in ${b.name}` : set ? `${set} ${set === 1 ? 'persona libera ora lavora' : 'persone libere ora lavorano'}` : (crewOf(b).length >= staffCap(b) ? `${b.name} è già al completo` : 'Nessuno libero nelle altre sedi: assegna "Libero" a chi vuoi spostare'), moved ? '#7ef0a0' : '#ffb35b');
 }
+function drawCrewPhone(t, vb, P) { // phone: the people three rows by two columns a page, every button a finger wide; returns where the pickers go
+  const PT = PTCH(), bh = PT - 8, T1 = PTXT(), T2 = PTXT(10), list = crewOf(vb), cap = staffCap(vb), wait = crewWaiting(), x0 = P.x + 16, w0 = P.w - 32, others = state.buildings.filter(b => b !== vb);
+  const n = state.buildings.length, tw = Math.min(250, (w0 - 8 * n) / n);
+  state.buildings.forEach((b, i) => {
+    const x = x0 + i * (tw + 8), on = b === vb, cnt = crewOf(b).length, need = jobNeeds(b).length > 0;
+    rrect(x, P.y + 68, tw, bh, 9, on ? '#f2c230' : 'rgba(255,255,255,0.08)', on ? '#7a5a10' : '#3a4148', on ? 2.5 : 1.5);
+    scrollText(b.name + (b === F ? ' · qui' : ''), x + tw / 2, P.y + 68 + bh * 0.33, tw - 20, PTXT(11), on ? '#2b2410' : '#fff');
+    scrollText(`${cnt}/${staffCap(b)} persone`, x + tw / 2, P.y + 68 + bh * 0.72, tw - 20, T2, on ? '#2b2410' : cnt >= staffCap(b) ? '#ffb35b' : '#cfd6dd');
+    if (need) { rrect(x + tw - 18, P.y + 62, 24, 24, 12, '#d8433a', '#fff', 1.5); text('!', x + tw - 6, P.y + 74, 14, '#fff'); }
+    btn(x, P.y + 68, tw + 8, PT, () => { state.crewSite = b.id; state.crewPage = 0; state.movePick = null; sfx.click(); }, 'crewTab' + i);
+  });
+  const count = j => list.filter(cw => cw.job === j).length, needs = jobNeeds(vb);
+  let y = P.y + 68 + PT + 2;
+  scrollText(`Operatori ${count('mach')} · Magazzinieri ${count('mag')} · Informatici ${count('it')}${jobOpen('tech') ? ` · Tecnici ${count('tech')}` : ''} · Liberi ${count('none')}`, x0 + w0 / 2, y + 12, w0, T2, '#fff');
+  scrollText(needs.length ? needs[0] : 'Ogni lavoro ha qualcuno: tutto in ordine', x0 + w0 / 2, y + 12 + T2 + 8, w0, T2, needs.length ? '#ff8a7a' : '#7ef0a0');
+  y += 2 * T2 + 22;
+  const room = cap - list.length, idleHere = list.some(cw => cw.job === 'none') && crewNeedFor(vb), on = vb.autoCrew !== false;
+  button(on ? 'Automatica: SÌ' : 'Automatica: NO', x0, y, 250, bh, () => { vb.autoCrew = !on; if (!on) organizeCrew(vb); else toast(`Squadra di ${vb.name} a mano`, '#ffe08a'); sfx.click(); save(); }, { color: on ? '#7ef0a0' : '#e6e1d3', size: PTXT(11), name: 'organize' });
+  if (state.buildings.length > 1 || wait.length || idleHere) button(room > 0 ? `Chiama personale qui (+${room})` : idleHere ? 'Metti al lavoro i liberi' : 'Sede al completo', x0 + 258, y, 400, bh, () => callCrew(vb), { enabled: room > 0 || !!idleHere, size: PTXT(11), color: '#7ef0a0', name: 'callCrew' });
+  const per = 6, pages = Math.max(1, Math.ceil(list.length / per)); state.crewPage = Math.min(state.crewPage || 0, pages - 1);
+  if (pages > 1) { button('<', x0 + w0 - 330, y, 90, bh, () => { state.crewPage = (state.crewPage + pages - 1) % pages; sfx.click(); }, { size: 36, name: 'crewPrev' }); text(`${state.crewPage + 1}/${pages}`, x0 + w0 - 195, y + bh / 2, T1, '#e6e1d3'); button('>', x0 + w0 - 90, y, 90, bh, () => { state.crewPage = (state.crewPage + 1) % pages; sfx.click(); }, { size: 36, name: 'crewNext' }); }
+  y += PT + 2;
+  if (wait.length) scrollText(`${wait.length} ${wait.length === 1 ? 'persona aspetta' : 'persone aspettano'} un posto`, x0 + w0 / 2, y - 6, w0, T2, '#ffe08a');
+  if (!list.length) text('Nessuno lavora qui: tocca "Chiama personale qui"', P.x + P.w / 2, y + 120, T1, '#9aa4ad');
+  const cw2 = (w0 - 10) / 2;
+  list.forEach((cw, i) => {
+    if (Math.floor(i / per) !== state.crewPage) return;
+    const k = i % per, col = k % 2, row = Math.floor(k / 2), x = x0 + col * (cw2 + 10), yy = y + row * PT, J = JOBS[cw.job];
+    rrect(x, yy, cw2, bh, 10, HT().card, cw.job === 'none' ? '#59626b' : '#f2c230', 2);
+    ctx.save(); ctx.beginPath(); ctx.rect(x + 4, yy + 2, 56, bh - 4); ctx.clip(); const okP = personIcon(jobRole(cw.job), crewSeed(cw), x + 32, yy + 76, 70); ctx.restore(); if (!okP) sprite(cw.job === 'mach' ? 'work' : 'walk0', x + 32, yy + 50, 2.6, false, J.pal());
+    scrollText(cw.name, x + 66, yy + bh * 0.3, 128, PTXT(11), '#fff', 'left');
+    { const m = cw.job === 'mach' ? allMachines().find(x2 => x2.id === cw.m) : null; scrollText(cw.job === 'mach' ? (m ? mName(m.type, mkOf(m)) : 'aspetta una macchina') : cw.job === 'mag' ? 'porta barre e pezzi' : cw.job === 'it' ? 'tiene lontani i BUG' : cw.job === 'tech' ? `installa da solo (${Math.round(techChanceAt(vb) * 100)}%)` : 'scegli un lavoro', x + 66, yy + bh * 0.72, 128, T2, m ? '#ffe08a' : '#b9c4ce', 'left'); }
+    const jx = x + 200, jw = others.length ? 170 : cw2 - 210;
+    button(J.short, jx, yy, jw, bh, () => cycleJob(cw), { color: cw.job === 'mach' ? '#e07a2e' : cw.job === 'mag' ? '#7ed08a' : cw.job === 'it' ? '#5bc7ff' : cw.job === 'tech' ? '#b38be0' : '#9aa4ad', size: PTXT(11), name: 'job' + cw.id });
+    if (others.length) button('Sposta ▸', jx + jw + 8, yy, cw2 - 200 - jw - 18, bh, () => { state.movePick = cw.id; sfx.click(); }, { color: '#e6e1d3', size: PTXT(11), name: 'move' + cw.id });
+  });
+  { const hy = P.y + P.h - PT - 8, hired = state.crew.filter(c => c.hired).length, total = state.crew.length, roomAll = staffRoom(), left = roomAll - total;
+    scrollText(`Persone ${total}/${roomAll} · assunti ${hired} · stipendio ${fmt(wage())} al mese a testa${hired ? ` · totale ${fmt(hired * wage())} tra ${daysTxt(30 - (dayNum() % 30))}` : ''}`, x0 + 4 + (w0 - 520) / 2, hy + bh / 2, w0 - 536, T2, '#ffe08a');
+    button(left > 0 ? `Assumi (+1) · ${fmt(wage())}/mese` : 'Sedi piene', x0 + w0 - 520, hy, 300, bh, () => hireOne(vb), { enabled: left > 0, color: '#7ef0a0', size: PTXT(11), name: 'hire' });
+    button('Licenzia (-1)', x0 + w0 - 212, hy, 212, bh, () => fireOne(vb), { enabled: hired > 0, color: '#ff8a7a', size: PTXT(11), name: 'fire' }); }
+}
 function drawCrew(t) { // the crew, site by site: tabs for every site, a job for each person, and moving people with one tap
   const vb = state.buildings.find(b => b.id === state.crewSite) || F, list = crewOf(vb), cap = staffCap(vb), wait = crewWaiting();
-  const P = panelFrame(`Squadra · ${state.crew.length} persone in ${state.buildings.length} ${state.buildings.length === 1 ? 'sede' : 'sedi'}`, 1100, 640, () => { state.panel = null; state.movePick = null; state.jobPick = null; });
+  const P = panelFrame(`Squadra · ${state.crew.length} persone in ${state.buildings.length} ${state.buildings.length === 1 ? 'sede' : 'sedi'}`, SMALL() ? 1260 : 1100, SMALL() ? 700 : 640, () => { state.panel = null; state.movePick = null; state.jobPick = null; });
+  if (SMALL()) drawCrewPhone(t, vb, P); else {
   // a tab per site: its people, its limit, a red dot when a job is missing
   const tw = Math.min(210, (P.w - 48) / state.buildings.length - 8);
   state.buildings.forEach((b, i) => {
@@ -3481,6 +3582,8 @@ function drawCrew(t) { // the crew, site by site: tabs for every site, a job for
     { const m = cw.job === 'mach' ? allMachines().find(x2 => x2.id === cw.m) : null; scrollText(cw.job === 'mach' ? (m ? mName(m.type, mkOf(m)) : 'aspetta una macchina') : cw.job === 'mag' ? 'porta barre e pezzi' : cw.job === 'it' ? 'tiene lontani i BUG' : cw.job === 'tech' ? `installa da solo (${Math.round(techChanceAt(vb) * 100)}%)` : 'scegli un lavoro', x + 308 + (right - 308) / 2, y + 28, right - 308 - 10, 12, m ? '#9ce8b4' : '#cfd6dd'); }
     if (others.length) button('Sposta ▸', x + 406, y + 8, 100, 40, () => { state.movePick = cw.id; sfx.click(); }, { color: '#e6e1d3', size: 13, name: 'move' + cw.id });
   });
+  }
+  const others = state.buildings.filter(b => b !== vb);
   // the job picker: four big choices, and for an operator the machine to sit at
   const jp = state.crew.find(c => c.id === state.jobPick);
   if (jp && crewB(jp) === vb) {
@@ -4177,8 +4280,20 @@ function exitBuilding() {
 }
 let WSEED = 0; // the world of this game: 0 keeps the classic town (older saves)
 const hash = (c, r) => { let h = Math.imul(c * 374761393 + r * 668265263 + WSEED * 2654435761, 1274126177); h ^= h >>> 13; return (h >>> 0) % 1000; };
-let PREP_T = 0;
-function setWorld(seed) { WSEED = seed | 0; TOWN_L = null; COUNTRY = null; BRIDGES = null; bgKey = ''; if (state) for (const b of state.buildings || []) b._sur = null; clearTimeout(PREP_T); PREP_T = setTimeout(() => { townLayout(); countryLayout(); }, 400); } // the town is worked out shortly after, not on the first step into it
+let LAY = null; // the world layout being worked out, a slice at a time
+function* layoutAll() { yield* townGen(); yield* countryGen(); }
+function layoutPump(ms, until) { // runs the layout for about ms milliseconds; true when it is all done (or `until()` holds)
+  if (!LAY) return true; const t0 = performance.now();
+  try { for (;;) { if (until && until()) return true; const r = LAY.next(); if (r.done) { LAY = null; return true; } if (performance.now() - t0 > ms) return false; } } catch (e) { LAY = null; throw e; }
+}
+function layoutNeed(until) { if (until()) return; if (!LAY) LAY = layoutAll(); layoutPump(Infinity, until); } // something needs the layout now: finish it in one go (the same result as in slices)
+const townLayout = () => { if (!TOWN_L) layoutNeed(() => TOWN_L); return TOWN_L; };
+const countryLayout = () => { if (!COUNTRY) layoutNeed(() => COUNTRY); return COUNTRY; };
+function worldReady() { if (TOWN_L && COUNTRY) return true; if (!LAY) LAY = layoutAll(); return false; }
+function setWorld(seed) { // the same seed keeps what is built or being built; a new one starts the layout, worked out a slice per frame (see tick)
+  seed = seed | 0; const same = seed === WSEED && (TOWN_L || LAY); WSEED = seed; BRIDGES = same ? BRIDGES : null; bgKey = ''; if (state) for (const b of state.buildings || []) b._sur = null;
+  if (!same) { TOWN_L = null; COUNTRY = null; LAY = layoutAll(); }
+}
 const jitter = (pts, k, amp) => WSEED ? pts.map((p, i) => i === 0 || i === pts.length - 1 || typeof STREETS !== 'undefined' && STREETS.some(t => [t[0], t[t.length - 1]].some(e => e[0] === p[0] && e[1] === p[1])) ? p : [p[0] + ((hash(i * 7 + k, 11) / 999) - 0.5) * 2 * amp, p[1] + ((hash(i * 13 + k, 29) / 999) - 0.5) * 2 * amp]) : pts; // streets and river bend differently in every game
 function drawTree(c, r) { // a rounded canopy of shaded clumps over a trunk
   const p = iso(c, r, 0), h = hash(Math.round(c * 10), Math.round(r * 10)), sc = 0.85 + (h % 30) / 100;
@@ -4659,12 +4774,18 @@ function countryRoadPts() { // every point of the dirt roads that carry the town
     const n = roadLen(a, dx / L, dy / L); for (let k = 0; k < n; k += 0.5) out.push([a[0] + dx / L * k, a[1] + dy / L * k]); }
   return out;
 }
-function countryLayout() {
+function* countryGen() {
+  yield;
   if (COUNTRY) return COUNTRY;
+  yield;
   const inTown = (c, r, w, h) => c + w > -1 && c < TOWN.c + 1 && r + h > -1 && r < TOWN.r + 1;
+  yield;
   const fields = [], farms = [], woods = [], hamlets = [], roads = [];
+  yield;
   const crops = ['#d8c070', '#cdb460', '#7ab84a', '#8cc45a', '#9a7a52', '#8a6a44', '#e8c84a', '#a890c8'];
+  yield;
   const forestPts = []; // dense woods in whole blocks of the country, drawn with the ground (hundreds of trees cost nothing a frame)
+  yield;
   for (let gc = -CX; gc < TOWN.c + CX; gc += 6) for (let gr = -CX; gr < TOWN.r + CX; gr += 5) {
     const h = hash(gc + 100, gr + 100), c = gc, r = gr, w = 5, hh = 4; // a patchwork like real farmland: fields side by side on a grid, a one-cell lane of hedge and verge between them
     if (inTown(c, r, w, hh) || blocks({ c, r, w, h: hh }, RESERVED()) || blocks({ c, r, w, h: hh }, [{ c: TOWN.c - 2, r: RAIL_R - 1.5, w: OUT + 14, h: 3 }, { c: RAIL_E() - 4, r: RAIL_R - 3, w: 20, h: 6 }])) continue;
@@ -4676,40 +4797,60 @@ function countryLayout() {
     else fields.push({ c, r, w, h: hh, col: '#6aad3d', rows: 2 }); // pasture
   }
   // country roads carrying the town's streets on to the edge of the world
+  yield;
   for (const s of STREETS.map((s0, i) => jitter(s0, i * 31 + 1, 0.35))) {
     for (const end of [[s[0], s[1]], [s[s.length - 1], s[s.length - 2]]]) {
       const [a, b] = end, dx = a[0] - b[0], dy = a[1] - b[1], L = Math.hypot(dx, dy) || 1;
       if (!leadsOut(a, dx, dy)) continue;
-      roads.push({ from: a, dir: [dx / L, dy / L], len: roadLen(a, dx / L, dy / L) }); // (countryRoadPts() works out the same roads for the town, so nothing is built on them)
-      for (let k = 4; k < Math.min(CX - 2, roadLen(a, dx / L, dy / L) - 1); k += 3) { /* hamlets along the road, never past its end */ const hk = hash(Math.round(a[0] * 3 + k), Math.round(a[1] * 3)), hc = a[0] + dx / L * k + (hk % 2 ? 0.9 : -2.9), hr = a[1] + dy / L * k + ((hk >> 2) % 2 ? 0.9 : -2.9); if (hk % 3 && !blocks({ c: hc, r: hr, w: 2, h: 2 }, RESERVED())) hamlets.push({ c: a[0] + dx / L * k + (hk % 2 ? 0.9 : -2.9), r: a[1] + dy / L * k + ((hk >> 2) % 2 ? 0.9 : -2.9), k: hk }); }
+      const rl = roadLen(a, dx / L, dy / L); yield; roads.push({ from: a, dir: [dx / L, dy / L], len: rl }); // (countryRoadPts() works out the same roads for the town, so nothing is built on them)
+      for (let k = 4; k < Math.min(CX - 2, rl - 1); k += 3) { /* hamlets along the road, never past its end */ const hk = hash(Math.round(a[0] * 3 + k), Math.round(a[1] * 3)), hc = a[0] + dx / L * k + (hk % 2 ? 0.9 : -2.9), hr = a[1] + dy / L * k + ((hk >> 2) % 2 ? 0.9 : -2.9); if (hk % 3 && !blocks({ c: hc, r: hr, w: 2, h: 2 }, RESERVED())) hamlets.push({ c: a[0] + dx / L * k + (hk % 2 ? 0.9 : -2.9), r: a[1] + dy / L * k + ((hk >> 2) % 2 ? 0.9 : -2.9), k: hk }); }
     }
   }
+  yield;
   { // ring roads round the town, well out in the country: the streets carry on into a network, with houses along it
     const rings = []; for (const rr of [-52, -32, -14, 52, 66, 84]) rings.push({ from: [-CX - 10, rr], dir: [1, 0], len: TOWN.c + 2 * CX + 20 }); for (const cc of [-52, -32, -19, 80, 100]) rings.push({ from: [cc, -CX - 10], dir: [0, 1], len: TOWN.r + 2 * CX + 20 });
     for (const rg of rings) { roads.push(rg); for (let k = 3; k < rg.len - 3; k += 4) { const hk = hash(Math.round(rg.from[0] * 3 + rg.from[1] * 5 + k), 17); if (hk % 3 === 0) continue; const side = hk % 2 ? 1.0 : -3.0, hc = rg.from[0] + rg.dir[0] * k + (rg.dir[0] ? 0 : side), hr = rg.from[1] + rg.dir[1] * k + (rg.dir[1] ? 0 : side); if (hc > -CX && hc < TOWN.c + CX - 2 && hr > -CX && hr < TOWN.r + CX - 2 && !blocks({ c: hc, r: hr, w: 2, h: 2 }, RESERVED())) hamlets.push({ c: hc, r: hr, k: hk }); } }
   }
   // nothing in the river or on a road: farms, hamlets, fields and woods that would stand in them are left out
+  yield;
   const L = townLayout(), roadPts = [];
+  yield;
   for (const rd of roads) for (let k = 0; k < (rd.len ?? CX + 2); k += 0.5) roadPts.push([rd.from[0] + rd.dir[0] * k, rd.from[1] + rd.dir[1] * k]);
+  yield;
   const drivePts = L.drives.flatMap(d => d.pts.filter((q, i) => i % 2 === 0)); // nor on a driveway
+  yield;
   const gridOf = pts => { const m = new Map(); for (const q of pts) { const k = (Math.floor(q[0] / 3) + 200) * 1024 + Math.floor(q[1] / 3) + 200; const l = m.get(k); if (l) l.push(q); else m.set(k, [q]); } return m; }, riverG = gridOf(L.river), roadG = gridOf(roadPts), driveG = gridOf(drivePts);
+  yield;
   const nearAny = (m, x, d) => { const c0 = Math.floor((x.c - d) / 3) + 200, c1 = Math.floor((x.c + x.w + d) / 3) + 200, r0 = Math.floor((x.r - d) / 3) + 200, r1 = Math.floor((x.r + x.h + d) / 3) + 200; for (let a = c0; a <= c1; a++) for (let b = r0; b <= r1; b++) { const l = m.get(a * 1024 + b); if (l) for (const q of l) if (rectDist(q, x) < d) return true; } return false; }; // the points of a line kept in a grid: a rectangle asks only its own neighbourhood (the country has hundreds of rectangles and thousands of points)
+  yield;
   let clear = x => !nearAny(riverG, x, RIVER_W + 0.4) && !nearAny(roadG, x, 0.8) && !nearAny(driveG, x, 0.6) && !(x.c + x.w > RAIL_W - 1 && x.r < RAIL_R + 1.2 && x.r + x.h > RAIL_R - 1.2); // nothing on the railway either
-  const keep = (arr, rect) => { const ok = arr.filter(o => clear(rect(o))); arr.length = 0; arr.push(...ok); };
+  yield;
+  const keep = function* (arr, rect) { const ok = []; let n = 0; for (const o of arr) { if (clear(rect(o))) ok.push(o); if (++n % 16 === 0) yield; } arr.length = 0; arr.push(...ok); }; // (a slice every few items)
+  yield;
   const park = L.sheds.filter(o => ['works', 'saw', 'gantry', 'lot'].includes(o.kind)), parkSt = L.streets.slice(STREETS.length - 3).flatMap(st => st.pts);
+  yield;
   const inPark = x => park.some(o => x.c < o.c + o.w + 1 && x.c + x.w > o.c - 1 && x.r < o.r + o.h + 1 && x.r + x.h > o.r - 1) || parkSt.some(q => rectDist(q, x) < 1.3); // the industrial park's warehouses and streets
+  yield;
   { const c0 = clear; clear = x => c0(x) && !inPark(x); }
-  keep(fields, f => f); keep(farms, f => ({ c: f.c - 1, r: f.r, w: 5.6, h: 4.2 })); keep(hamlets, h => ({ c: h.c, r: h.r, w: 2, h: 2 }));
+  yield;
+  yield* keep(fields, f => f); yield* keep(farms, f => ({ c: f.c - 1, r: f.r, w: 5.6, h: 4.2 })); yield* keep(hamlets, h => ({ c: h.c, r: h.r, w: 2, h: 2 }));
   /* the far bank of the river is land too: fields, farms, woods and houses stand there like anywhere else */
+  yield;
   { // like solid things: farms first, then hamlets, then fields; each keeps a strip of verge from everything already there, the town's buildings included
     const taken = L.houses.concat(L.sheds, L.big, RESERVED(), PARKS, GROWTH).map(o => ({ c: o.c, r: o.r, w: o.w, h: o.h }));
     const free = (x, g) => !taken.some(o => x.c < o.c + o.w + g && x.c + x.w > o.c - g && x.r < o.r + o.h + g && x.r + x.h > o.r - g);
-    const place = (arr, rect, g) => { const ok = arr.filter(o => { const x = rect(o); if (!free(x, g)) return false; taken.push(x); return true; }); arr.length = 0; arr.push(...ok); };
-    place(farms, f => ({ c: f.c - 1, r: f.r, w: 5.6, h: 4.2 }), 0.5); place(hamlets, h => ({ c: h.c, r: h.r, w: 2, h: 2 }), 0.5); place(fields, f => f, 0.4);
-  } keep(woods, ([c, r]) => ({ c: c - 0.3, r: r - 0.3, w: 0.6, h: 0.6 }));
+    const place = function* (arr, rect, g) { const ok = []; let n = 0; for (const o of arr) { const x = rect(o); if (free(x, g)) { taken.push(x); ok.push(o); } if (++n % 16 === 0) yield; } arr.length = 0; arr.push(...ok); };
+    yield* place(farms, f => ({ c: f.c - 1, r: f.r, w: 5.6, h: 4.2 }), 0.5); yield* place(hamlets, h => ({ c: h.c, r: h.r, w: 2, h: 2 }), 0.5); yield* place(fields, f => f, 0.4);
+  } yield* keep(woods, ([c, r]) => ({ c: c - 0.3, r: r - 0.3, w: 0.6, h: 0.6 }));
+  yield;
   { const homes = farms.map(f => ({ c: f.c - 1, r: f.r, w: 5.6, h: 4.2 })).concat(hamlets.map(h => ({ c: h.c, r: h.r, w: 2, h: 2 }))); const ok = woods.filter(([x, y]) => !homes.concat(RESERVED()).some(o => x > o.c - 1.4 && x < o.c + o.w + 0.5 && y > o.r - 1.4 && y < o.r + o.h + 0.5)); woods.length = 0; woods.push(...ok); } // no wood growing through a farmhouse
+  yield;
   for (let i = hamlets.length - 1; i >= 0; i--) { const a = hamlets[i]; if (hamlets.some((b, j) => j < i && Math.abs(a.c - b.c) < 2.6 && Math.abs(a.r - b.r) < 2.6) || farms.some(f => a.c > f.c - 3 && a.c < f.c + 5.6 && a.r > f.r - 3 && a.r < f.r + 4.2) || fields.some(f => a.c + 2 > f.c && a.c < f.c + f.w && a.r + 2 > f.r && a.r < f.r + f.h)) hamlets.splice(i, 1); } // houses never on top of each other, a farm or a field
-  const forest = forestPts.filter(([c, r]) => clear({ c: c - 0.3, r: r - 0.3, w: 0.6, h: 0.6 }) && !fields.some(f => c > f.c - 0.3 && c < f.c + f.w + 0.3 && r > f.r - 0.3 && r < f.r + f.h + 0.3) && !farms.some(f => c > f.c - 2.2 && c < f.c + 5.2 && r > f.r - 1.6 && r < f.r + 4.6) && !hamlets.some(h => c > h.c - 1.4 && c < h.c + 3.4 && r > h.r - 1.4 && r < h.r + 3.4) && !L.houses.concat(L.sheds, L.big, RESERVED(), PARKS, GROWTH).some(o => c > o.c - 1 && c < o.c + o.w + 1 && r > o.r - 1 && r < o.r + o.h + 1)).sort((p, q) => p[0] + p[1] - q[0] - q[1]);
+  yield;
+  const forestKeep = [], forestSolid = L.houses.concat(L.sheds, L.big, RESERVED(), PARKS, GROWTH); // (in chunks, a slice at a time)
+  for (let n = 0; n < forestPts.length; n++) { const pt = forestPts[n], [c, r] = pt; if (clear({ c: c - 0.3, r: r - 0.3, w: 0.6, h: 0.6 }) && !fields.some(f => c > f.c - 0.3 && c < f.c + f.w + 0.3 && r > f.r - 0.3 && r < f.r + f.h + 0.3) && !farms.some(f => c > f.c - 2.2 && c < f.c + 5.2 && r > f.r - 1.6 && r < f.r + 4.6) && !hamlets.some(h => c > h.c - 1.4 && c < h.c + 3.4 && r > h.r - 1.4 && r < h.r + 3.4) && !forestSolid.some(o => c > o.c - 1 && c < o.c + o.w + 1 && r > o.r - 1 && r < o.r + o.h + 1)) forestKeep.push(pt); if (n % 120 === 119) yield; }
+  const forest = forestKeep.sort((p, q) => p[0] + p[1] - q[0] - q[1]);
+  yield;
   const solids = L.houses.concat(L.sheds, L.big, RESERVED(), PARKS, GROWTH).map(o => ({ c: o.c, r: o.r, w: o.w, h: o.h })); // what a road must never run under (the stadium, the factories, houses)
   COUNTRY = { fields, farms, woods, hamlets, roads, roadPts, forest, solids }; return COUNTRY;
 }
@@ -4809,7 +4950,7 @@ function keepClear(pts, rects, m) { // pushes a street or the river out of the f
   for (let k = 0; k < 3; k++) out = push(out.map((p, i) => i === 0 || i === out.length - 1 ? p : [(out[i - 1][0] + p[0] * 2 + out[i + 1][0]) / 4, (out[i - 1][1] + p[1] * 2 + out[i + 1][1]) / 4]));
   return push(dense(out));
 }
-function driveways(bld, solid, roadLines, river, railPts) { // a narrow road from each building that no street, lorry road or road out of town reaches, by the shortest way round everything else (fewest turns) to the nearest road or another driveway
+function* driveways(bld, solid, roadLines, river, railPts) { // a narrow road from each building that no street, lorry road or road out of town reaches, by the shortest way round everything else (fewest turns) to the nearest road or another driveway
   const RW = tune.streetW * 0.75, reach = tune.driveReach, step = 0.5, gk = (c, r) => Math.floor(c) * 4096 + Math.floor(r), grid = new Map();
   const addPt = (c, r, R) => { const k = gk(c, r); let l = grid.get(k); if (!l) grid.set(k, l = []); l.push([c, r, R]); };
   for (const pts of roadLines) for (const [c, r] of pts) addPt(c, r, RW);
@@ -4831,6 +4972,7 @@ function driveways(bld, solid, roadLines, river, railPts) { // a narrow road fro
   const D = new Float32Array(N * 4), prev = new Int32Array(N * 4), seen = [], dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
   D.fill(1e9); prev.fill(-1);
   for (const { o } of todo) {
+    yield; // (a slice per building)
     if (gapOf(o) <= reach) continue; // a driveway made for a neighbour already passes by
     const p0 = pad(o), box = { c: o.c - p0, r: o.r - p0, w: o.w + 2 * p0, h: o.h + 2 * p0 }, own = [];
     { const m = p0 + 0.85; const i0 = Math.max(0, Math.floor((o.c - m - C0) / step) + 1), i1 = Math.min(nc - 1, Math.ceil((o.c + o.w + m - C0) / step) - 1), j0 = Math.max(0, Math.floor((o.r - m - R0) / step) + 1), j1 = Math.min(nr - 1, Math.ceil((o.r + o.h + m - R0) / step) - 1); for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const c = C0 + i * step, r = R0 + j * step; if (!(c > o.c - 0.1 && c < o.c + o.w + 0.1 && r > o.r - 0.1 && r < o.r + o.h + 0.1)) { own.push([i * nr + j, blocked[i * nr + j]]); blocked[i * nr + j] = 0; } } } // the ground round it is open to its own driveway, then closed again where water, the railway, the piazza or a neighbour and its yard are
@@ -4860,14 +5002,20 @@ function extendRiver(R) { // the river flows on, straight, to the far end of the
   for (let k = 0.25; k < CX + 34; k += 0.25) { const q = [e[0] + de[0] / le * k, Math.min(e[1] + de[1] / le * k, 47)]; east.push(q); if (q[0] > TOWN.c + CX + 12) break; }
   return west.concat(R, east);
 }
-function townLayout() { // worked out once: what stands where
+function* townGen() { // worked out once: what stands where (a generator: layoutPump() runs it a slice per frame; townLayout() finishes it at once when something needs it)
+  yield;
   if (TOWN_L) return TOWN_L;
+  yield;
   const occ = new Set(), mark = (c, r) => occ.add(K(Math.floor(c), Math.floor(r))), // cells by their whole coordinates: buildings placed on half cells mark the cells they touch
     free = (c, r, w, h) => { for (let i = -0; i < w; i++) for (let j = 0; j < h; j++) if (occ.has(K(c + i, r + j)) || c + i < 0 || r + j < 0 || c + i >= TOWN.c || r + j >= TOWN.r) return false; return true; },
     freeP = (c, r, w, h) => { for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) if (occ.has(K(c + i, r + j)) || c + i < 0 || r + j < -OUT + 3 || c + i >= TOWN.c + OUT - 3 || r + j >= TOWN.r + 2) return false; return !blocks({ c, r, w, h }, RESERVED().map(q => ({ c: q.c - 2, r: q.r - 2, w: q.w + 4, h: q.h + 5 }))) && !railPts.some(([pc, pr]) => pc > c - 1.3 && pc < c + w + 1.3 && pr > r - 1.3 && pr < r + h + 1.3) && (window.__noDirt || !dirtPts.some(([pc, pr]) => pc > c - 1.1 && pc < c + w + 1.1 && pr > r - 1.1 && pr < r + h + 1.1)); }; // the park runs on out of town, clear of the story's sites and the railway (all of it, bend included)
+  yield;
   const dirtPts = countryRoadPts(); // the dirt roads out to the edge of the world are solid ground too: no warehouse on them
+  yield;
   const railPts = []; for (let q = RAIL_W - 0.4; q <= RAIL_END_S() + 0.5; q += 0.4) { const p = railAt(q); railPts.push([p.c, p.r]); }
+  yield;
   const streets = STREETS.map((s, i) => ({ pts: keepClear(roundPath(jitter(s, i * 31 + 1, 0.35), 1.3, 0.25), fixedRects(), 0.9), w: tune.streetW, main: i <= 1 })), river = extendRiver(keepClear(spline(jitter(RIVER, 97, 1.6), 0.25), fixedRects(), RIVER_W + 0.5));
+  yield;
   for (const st of streets) for (const end of [0, 1]) { // like a real piazza: every street that reaches it joins the ring round the fountain
     const p = end ? st.pts[st.pts.length - 1] : st.pts[0], d = Math.hypot(p[0] - PIAZZA.c, p[1] - PIAZZA.r);
     if (d > PIAZZA.rad + 1.5 || d <= ROUND_R + 0.05) continue;
@@ -4875,6 +5023,7 @@ function townLayout() { // worked out once: what stands where
     add.push([PIAZZA.c + (p[0] - PIAZZA.c) / d * ROUND_R, PIAZZA.r + (p[1] - PIAZZA.r) / d * ROUND_R]);
     if (end) st.pts.push(...add); else st.pts.unshift(...add.reverse());
   }
+  yield;
   for (const st of streets) for (const end of [0, 1]) { /* a street that ends at another one meets its centre line: a clean T, never a jog or a gap */
     const p = end ? st.pts[st.pts.length - 1] : st.pts[0]; if (Math.hypot(p[0] - PIAZZA.c, p[1] - PIAZZA.r) < PIAZZA.rad + 1.6) continue; let best = null;
     for (const o of streets) if (o !== st) for (let i = 0; i + 1 < o.pts.length; i++) { const a = o.pts[i], b = o.pts[i + 1], vx = b[0] - a[0], vy = b[1] - a[1], L2 = vx * vx + vy * vy || 1e-9, t = Math.max(0, Math.min(1, ((p[0] - a[0]) * vx + (p[1] - a[1]) * vy) / L2)), q = [a[0] + vx * t, a[1] + vy * t], d = Math.hypot(q[0] - p[0], q[1] - p[1]); if (!best || d < best.d) best = { d, q }; }
@@ -4882,22 +5031,39 @@ function townLayout() { // worked out once: what stands where
     const add = []; for (let k = 0.25; k < best.d; k += 0.25) add.push([p[0] + (best.q[0] - p[0]) * k / best.d, p[1] + (best.q[1] - p[1]) * k / best.d]); add.push(best.q);
     if (end) st.pts.push(...add); else st.pts.unshift(...add.reverse());
   }
-  for (const s of streets) for (const [c, r] of s.pts) for (let cc = Math.floor(c - 2); cc <= c + 2; cc++) for (let rr = Math.floor(r - 2); rr <= r + 2; rr++) if (rectDist([c, r], { c: cc, r: rr, w: 1, h: 1 }) < s.w * 0.75 + 0.3) mark(cc, rr); // the road and its pavements, every cell they touch
-  for (const [c, r] of river) for (let cc = Math.floor(c - 3); cc <= c + 3; cc++) for (let rr = Math.floor(r - 3); rr <= r + 3; rr++) if (rectDist([c, r], { c: cc, r: rr, w: 1, h: 1 }) < RIVER_W + 0.3) mark(cc, rr); // every cell the water touches, and a bank
+  yield;
+  for (const s of streets) for (const [c, r] of s.pts) { yield; for (let cc = Math.floor(c - 2); cc <= c + 2; cc++) for (let rr = Math.floor(r - 2); rr <= r + 2; rr++) if (rectDist([c, r], { c: cc, r: rr, w: 1, h: 1 }) < s.w * 0.75 + 0.3) mark(cc, rr); } // the road and its pavements, every cell they touch
+  yield;
+  for (const [c, r] of river) { yield; for (let cc = Math.floor(c - 3); cc <= c + 3; cc++) for (let rr = Math.floor(r - 3); rr <= r + 3; rr++) if (rectDist([c, r], { c: cc, r: rr, w: 1, h: 1 }) < RIVER_W + 0.3) mark(cc, rr); } // every cell the water touches, and a bank
+  yield;
   for (let c = 0; c < TOWN.c; c++) for (let r = 0; r < TOWN.r; r++) if (Math.hypot(c + 0.5 - PIAZZA.c, (r + 0.5 - PIAZZA.r) * 1.1) < PIAZZA.rad) mark(c, r);
-  for (const st of streets) for (const q of st.pts) if (river.some(p => Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.7)) for (let dc = -2; dc <= 2; dc++) for (let dr = -2; dr <= 2; dr++) mark(q[0] + dc, q[1] + dr); // room for the bridge and its approaches
+  yield;
+  for (const st of streets) for (const q of st.pts) { yield; if (river.some(p => Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.7)) for (let dc = -2; dc <= 2; dc++) for (let dr = -2; dr <= 2; dr++) mark(q[0] + dc, q[1] + dr); } // room for the bridge and its approaches
+  yield;
   for (const q of RESERVED()) for (let c = q.c - 2; c <= q.c + q.w + 1; c++) for (let r = q.r - 2; r <= q.r + q.h + 3; r++) mark(c, r); // the story's sites and buildings-to-come
+  yield;
   for (let c = HOME.c - 2; c <= HOME.c + HOME.w + 2; c++) for (let r = HOME.r - 2; r <= HOME.r + HOME.h + 5; r++) mark(c, r); // room round your first factory, nothing in front of it
+  yield;
   for (let c = 19; c < TOWN.c; c++) { mark(c, Math.floor(RAIL_R)); mark(c, Math.floor(RAIL_R - 0.5)); }
+  yield;
   for (const [pc, pr] of railPts) for (let dc = -1; dc <= 1; dc++) for (let dr = -1; dr <= 1; dr++) if (Math.hypot(dc, dr) <= 1.2) mark(pc + dc * 0.6, pr + dr * 0.6); // the whole line, bend and all
+  yield;
   for (const [pc, pr] of dirtPts) if (pc > -1 && pc < TOWN.c + 1 && pr > -1 && pr < TOWN.r + 1) { mark(pc, pr); mark(pc + 0.6, pr); mark(pc - 0.6, pr); mark(pc, pr + 0.6); mark(pc, pr - 0.6); } // and the dirt roads where they leave town
+  yield;
   const access = TIERS.map((T, st) => accessRoad(st, streets)); // the lorry road to each site's warehouse, joined to the nearest street
+  yield;
   for (const pts of access) for (const [c, r] of pts) { mark(Math.floor(c), Math.floor(r)); mark(Math.floor(c + 0.4), Math.floor(r)); mark(Math.floor(c - 0.4), Math.floor(r)); }
+  yield;
   const big = BIG;
+  yield;
   for (const q of PARKS) for (let c = q.c - 0.5; c <= q.c + q.w + 0.5; c++) for (let r = q.r - 0.5; r <= q.r + q.h + 0.5; r++) mark(c, r); // the parks stay green
+  yield;
   for (const b of big) for (let i = -1; i <= b.w; i++) for (let j = -1; j <= b.h; j++) mark(b.c + i, b.r + j);
+  yield;
   const houses = [], sheds = [], pools = [];
+  yield;
   const pal = ['#e8c88a', '#e0a878', '#f0dcb8', '#e8b8a8', '#c8d0a8', '#f2e2a8', '#d8b890', '#e8d0c0'], roofs = ['#b0543c', '#a04a34', '#b8623e', '#8a3a2e', '#9a5a3a'];
+  yield;
   streets.forEach((s, si) => { // terraced houses along both sides, tight in the old centre, looser further out
     for (let i = 0; i < s.pts.length - 1; i += 3) {
       const [c, r] = s.pts[i], [c2, r2] = s.pts[Math.min(s.pts.length - 1, i + 1)], dx = c2 - c, dy = r2 - r, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L;
@@ -4917,17 +5083,21 @@ function townLayout() { // worked out once: what stands where
     }
   });
   // the industrial park, like an aerial photo of one: big logistics warehouses and solar-roofed halls in rows along its streets, a car park beside some; then whatever else fits
+  yield;
   { // fill the park's blocks in a grid: big warehouses first, then solar-roofed halls, then car parks, a strip of verge round each
     const sizes = [['works', 6, 2], ['saw', 5, 2], ['gantry', 4, 2], ['works', 6, 2], ['saw', 5, 2], ['lot', 3, 2]]; // each footprint in its sprite's own proportions (works 1:3, sawtooth 2:5, gantry 1:2), so nothing is drawn stretched or overhanging // old Italian works: long plastered halls, sawtooth sheds, a steel yard under a gantry crane
-    for (let r = -OUT + 4; r < TOWN.r; r++) for (let c = 22; c < TOWN.c + OUT - 3; c++) { if (indK(c, r) < tune.parkIndK) continue;
+    for (let r = -OUT + 4; r < TOWN.r; r++) for (let c = 22; c < TOWN.c + OUT - 3; c++) { if (c === 22) yield; if (indK(c, r) < tune.parkIndK) continue;
       const h = hash(c * 13 + 5, r * 7 + 3);
       const order = h % 3 === 0 ? [sizes[1], sizes[3], sizes[0], sizes[4], sizes[2], sizes[5]] : h % 3 === 1 ? [sizes[3], sizes[1], sizes[0], sizes[2], sizes[4], sizes[5]] : sizes;
       for (const [kind, w, hh] of order) { if (kind === 'lot' && (h % 3 || !streets.some(st => st.pts.some(([x, y]) => Math.hypot(Math.max(c - x, 0, x - c - w), Math.max(r - y, 0, y - r - hh)) < st.w * 0.75 + 1.2)))) continue; if (!freeP(c - 1, r - 1, w + 2, hh + 2)) continue; // lorries park beside a street
         for (let a = -1; a <= w; a++) for (let b = -1; b <= hh; b++) mark(c + a, r + b); sheds.push({ kind, c, r, w, h: hh, k: h }); break; } }
   }
   // the industrial side, laid out loosely: whatever fits, more of it the further east
+  yield;
   const kinds = [['shed', 4, 3], ['brick', 4, 2], ['silos', 2, 2], ['containers', 3, 2], ['lot', 3, 2], ['workshop', 2, 2], ['tower', 1, 1], ['shed', 3, 3], ['brick', 3, 3], ['substation', 2, 2]];
+  yield;
   let towers = 0;
+  yield;
   for (let pass = 0; pass < 260; pass++) {
     const h1 = hash(pass * 7 + 3, pass * 13 + 5), h2 = hash(pass * 11 + 1, pass * 3 + 9), h3 = hash(pass * 5 + 2, pass * 17 + 4);
     const c = 18 + h1 % (TOWN.c - 20), r = h2 % (TOWN.r - 2), h = h1 * 1000 + h2;
@@ -4940,15 +5110,25 @@ function townLayout() { // worked out once: what stands where
     for (let a = 0; a < w; a++) for (let b = 0; b < hh; b++) mark(c + a, r + b);
     sheds.push({ kind, c, r, w, h: hh, k: h });
   }
-  const drives = driveways(houses.concat(sheds, big, GROWTH), houses.concat(sheds, big, GROWTH, TIERS.map(T => T.site), PARKS, pools.map(q => ({ c: q.c, r: q.r, w: 1, h: 1 }))), streets.map(s => s.pts).concat(access, [dirtPts]), river, railPts); // a small road from every building the streets do not reach
+  yield;
+  const drives = yield* driveways(houses.concat(sheds, big, GROWTH), houses.concat(sheds, big, GROWTH, TIERS.map(T => T.site), PARKS, pools.map(q => ({ c: q.c, r: q.r, w: 1, h: 1 }))), streets.map(s => s.pts).concat(access, [dirtPts]), river, railPts); // a small road from every building the streets do not reach
+  yield;
   for (const d of drives) for (const [c, r] of d.pts) mark(c, r);
+  yield;
   const trees = [];
+  yield;
   const solid = houses.concat(sheds, big, GROWTH, TIERS.map(T => T.site), PARKS); // buildings whose sprites a tree must not grow through
+  yield;
   for (let c = 0; c < TOWN.c; c++) for (let r = 0; r < TOWN.r; r++) { const h = hash(c * 3 + 1, r * 5 + 2); if (!occ.has(K(c, r)) && h % Math.round(4 + indK(c, r) * 26) === 0) { const x = c + 0.3 + (h % 5) / 10, y = r + 0.3 + ((h >> 3) % 5) / 10; if (!solid.some(o => x > o.c - 1.6 && x < o.c + o.w + 0.6 && y > o.r - 1.6 && y < o.r + o.h + 0.6) && !streets.some(st => st.pts.some(q => Math.abs(q[0] - x) < 2 && Math.hypot(q[0] - x, q[1] - y) < st.w * 0.75 + 0.35))) trees.push([x, y]); } }
+  yield;
   const crossings = []; // a level crossing wherever a street or a dirt road meets the railway
+  yield;
   for (const pts of streets.map(s => s.pts).concat([dirtPts], access)) for (const [c, r] of pts) if (Math.abs(r - RAIL_R) < 0.3 && c > RAIL_W - 0.5 && c < RAIL_END_S() && !crossings.some(x => Math.hypot(x.c - c, x.r - RAIL_R) < 2.5)) crossings.push({ c, r: RAIL_R });
+  yield;
   for (const x of crossings) for (let dc = -1; dc <= 1; dc++) for (let dr = -1; dr <= 1; dr++) mark(x.c + dc, x.r + dr);
+  yield;
   const flowers = []; // patches of wild flowers and flowering bushes on the free grass
+  yield;
   for (let c = 0; c < TOWN.c; c++) for (let r = 0; r < TOWN.r; r++) { const h = hash(c * 7 + 3, r * 11 + 5); if (!occ.has(K(c, r)) && h % tune.flowerEvery === 0 && indK(c, r) < 0.5) { const x = c + 0.25 + (h % 5) / 10, y = r + 0.25 + ((h >> 3) % 5) / 10; if (!trees.some(([a, b]) => Math.hypot(a - x, b - y) < 0.9) && !solid.some(o => x > o.c - 1.2 && x < o.c + o.w + 0.4 && y > o.r - 1.2 && y < o.r + o.h + 0.4)) flowers.push([x, y, h % 3]); } }
   TOWN_L = { streets, river, big, houses, sheds, trees, access, pools, crossings, flowers, drives }; return TOWN_L;
 }
@@ -5054,8 +5234,8 @@ function drawTownGround(t) { // the flat town as tiles of a picture: a pan shows
   if (resting || !TG.old) { const first = !TG.tiles.size && !TG.old; let n = 0; for (const [i, j] of need.concat(ring)) { if (!first && n > 0 && performance.now() - now > tune.tileBudgetMs) break; tile(i, j); n++; } } // what the screen lacks first, then the tiles just past its edges, a few ms a frame (the very first picture whole); while a zoom moves, the old tiles stand in
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
   let missing = false; for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (!has(i, j)) missing = true;
+  if (missing) { ctx.fillStyle = tex('grass') || '#4f8a33'; ctx.fillRect(0, 0, tgt.width, tgt.height); } // whatever tiles are lacking, the ground under them is never empty: the picture is not cleared between frames, so a gap would keep the last frame (ghosts, a brown build-up of the warm light and vignette) or show the dark behind it
   if (missing && TG.old) { const O = TG.old, s = m.a / O.a; for (const [k, T] of O.tiles) { const [i, j] = k.split(',').map(Number), x = m.e + (O.ex - O.e + i * TS) * s, y = m.f + (O.ey - O.f + j * TS) * s; if (x + TS * s < 0 || y + TS * s < 0 || x > tgt.width || y > tgt.height) continue; ctx.drawImage(T.cv, x, y, TS * s + 1, TS * s + 1); } } // the last scale's tiles, scaled, under the gaps
-  else if (missing) { ctx.fillStyle = tex('grass') || '#4f8a33'; ctx.fillRect(0, 0, tgt.width, tgt.height); }
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const T = TG.tiles.get(i + ',' + j); if (T) { T.used = TG.frame; ctx.drawImage(T.cv, ex + i * TS, ey + j * TS); } }
   if (!missing) TG.old = null;
   ctx.restore();
@@ -5476,9 +5656,11 @@ function worldTap(sx, sy) {
     if (inShed(c, r)) placeAt(c, r); else if (inAnnex(c, r)) { sfx.wrong(); toast('Ufficio e magazzino sono un\'ala fissa: le macchine vanno nella zona di lavoro', '#ffb35b'); } else { state.placing = null; toast('Piazzamento annullato'); }
     return;
   }
-  if (state.tool) { const m = machineAt(sx, sy); if (m) toolTap(m.c, m.r); else toolTap(c, r); return; }
-  const m = machineAt(sx, sy);
+  const rk0 = rackAtScreen(sx, sy), m0 = machineAt(sx, sy), rackFront = rk0 && (!m0 || (rackAtScreen(sx, sy, true) === rk0 && rk0.c + rk0.r > m0.c + m0.r + fpOf(m0)[0] + fpOf(m0)[1] - 2)); // a rack and a machine drawn over the same spot: the one in front takes the tap
+  if (state.tool) { if (rackFront) toolTap(rk0.c, rk0.r); else if (m0) toolTap(m0.c, m0.r); else toolTap(c, r); return; }
+  const m = rackFront ? null : m0;
   if (m) { if (m.phase < 2) startBuild(m); else { state.mpMore = false; state.sel = m; state.panel = 'machine'; state.fromSchema = false; sfx.click(); } return; }
+  { const rk = rk0; if (rk) { if (F.netFault) startBugs(F); else { state.rackSel = K(rk.c, rk.r); openPanel('rack'); } return; } } // a tall rack is tapped on its picture, not only on the cell under it
   { const o = cellAt(c, r); if (o && o.kind === 'pz') { openPanel('power'); sfx.click(); return; } }
   { const o = cellAt(c, r); if (o && o.kind === 'entry') { toast(`Ingresso del personale: la squadra entra alle 08:00 ed esce alle 16:00 (${crewOf(F).length} persone)`, '#bfe3ff'); sfx.click(); return; } }
   if (inAnnex(c, r)) { const o = cellAt(c, r), O = F.officeBox; openPanel(o && o.kind === 'office' || (O && r >= O.r0 && c >= O.c0 && c < O.c1) ? 'office' : 'store'); sfx.click(); return; }
@@ -5487,7 +5669,7 @@ function worldTap(sx, sy) {
   else if (o && o.kind === 'crate') { state.panel = 'recipes'; sfx.click(); }
   else if (o && o.kind === 'src') { if (true) { toast(`Banco barre · ${matOf(o.mat || 'acc').name.toLowerCase()} (${(o.stock || []).length} pronte): il materiale lo decide la linea che lo usa`, '#bfe3ff'); return; } const open = MATS.filter(matOpen), i = open.findIndex(m => m.id === (o.mat || 'acc')), nx = open[(i + 1) % open.length]; o.mat = nx.id; o.stock = []; sfx.click(); save(); toast(open.length > 1 ? `Banco barre: ora prende ${nx.name.toLowerCase()} (in magazzino ${whStock(F)[nx.id] || 0}). Tocca ancora per cambiare` : `Banco barre: prende acciaio (in magazzino ${whStock(F).acc || 0}). Altri materiali dal livello ${MATS[1].lvl}`, nx.col === '#9aa3ab' ? '#bfe3ff' : nx.col); }
   else if (o && o.kind === 'entry') toast(`Ingresso del personale: qui la squadra entra alle 08:00 ed esce alle 16:00 (${crewOf(F).length} persone)`, '#bfe3ff');
-  else if (o && (o.kind === 'rack' || o.kind === 'pc')) { if (F.netFault) startBugs(F); else openNetPick(); }
+  else if (o && (o.kind === 'rack' || o.kind === 'pc')) { if (F.netFault) startBugs(F); else { state.rackSel = K(o.c, o.r); openPanel('rack'); } } // the rack and the PC: one small menu (connect, move, turn, sell)
 }
 
 // ---- Scenes -------------------------------------------------------------------------------
@@ -5943,7 +6125,24 @@ function officeDecor(O, t) { // around the desks: carpet tiles, plants, a water 
   return out;
 }
 const CLERK_PALS = [{ Y: '#6b4527', y: '#4a2f1d', B: '#e8eef4', b: '#9fb0c4', O: '#2f7fb0' }, { Y: '#e8c070', y: '#b89040', B: '#c0392b', b: '#8a2a20', O: '#ffffff' }, { Y: '#2b2b2b', y: '#1b1b1b', B: '#7ed08a', b: '#4a8a5a', O: '#ffffff' }];
+function drawStatusStripPhone(needs) { // phone: a row of three big chips, a finger below the clock row
+  const PT = PTCH(), h = PT - 6, y = 2 + PT, x = 262, T = HT(), T1 = PTXT(10), T2 = PTXT(9);
+  if (!F) { rrect(x, y, 300, h, 10, T.panel, T.edge, 2); scrollText(`Squadra ${state.crew.length}`, x + 150, y + h / 2, 240, T1, '#ffe8d0'); btn(x, y, 300, h, () => { sfx.click(); openPanel('crew'); }, 'crewChip'); return; }
+  const miss = needs.length > 0, wh = whOf(F), cap = whCap(F), tot = whTotal(F), low = tot < cap * tune.autoBelow, ord = onOrder(F), used = powerUsed(F), pcap = powerCap(F), hot = Math.min(1, used / Math.max(1, pcap)) > 0.9;
+  const seg = [200, 220, 200], sx = [x, x + 200, x + 420], w = 620;
+  rrect(x, y, w, h, 10, T.panel, miss || low || hot ? '#ff8a7a' : T.edge, 2);
+  ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(sx[1], y + 8, 2, h - 16); ctx.fillRect(sx[2], y + 8, 2, h - 16);
+  scrollText(miss ? 'Manca un lavoro' : `Squadra ${crewOf(F).length}/${staffCap(F)}`, sx[0] + seg[0] / 2, y + h / 2, seg[0] - 24, T1, miss ? '#ffb3a8' : '#ffe8d0');
+  btn(sx[0], y, seg[0], h, () => { sfx.click(); openPanel('crew'); }, 'crewChip');
+  scrollText(ord ? `Barre ${fmt(tot)} +${fmt(ord)}` : `Barre ${fmt(tot)}/${fmt(cap)}`, sx[1] + seg[1] / 2, y + h * 0.4, seg[1] - 24, T1, low ? '#ffb3a8' : '#e6e1d3');
+  rrect(sx[1] + 20, y + h - 20, seg[1] - 40, 9, 4, '#1b2229'); rrect(sx[1] + 20, y + h - 20, Math.max(0, (seg[1] - 40) * tot / Math.max(1, cap)), 9, 4, low ? '#ff8a7a' : '#a7b0b8');
+  btn(sx[1], y, seg[1], h, () => { sfx.click(); openPanel('office'); }, 'stockChip');
+  scrollText(`${used}/${pcap} kW`, sx[2] + seg[2] / 2 + 12, y + h / 2, seg[2] - 60, T1, hot ? '#ffb3a8' : '#ffe8b0');
+  ctx.save(); ctx.translate(sx[2] + 28, y + h / 2 - 16); ctx.scale(1.4, 1.4); poly([[0, 0], [-6, 11], [-1, 11], [-4, 22], [5, 8], [0, 8], [3, 0]], '#f2c230', '#2b2410', 1); ctx.restore();
+  btn(sx[2], y, seg[2], h, () => { sfx.click(); openPanel('power'); }, 'powerChip');
+}
 function drawStatusStrip(needs) { // under the clock, one strip for this site: crew, bars on the shelves, power; each part opens what it is about
+  if (SMALL()) return drawStatusStripPhone(needs);
   const x = 262, y = 58, w = 544, h = 32, T = HT();
   if (!F) { rrect(x, y, 270, h, 10, T.panel, T.edge, 2); if (!personIcon('mach', 0, x + 20, y + 30, 28)) sprite('walk0', x + 20, y + 27, 1.4, false, OP_PAL); text(`Squadra ${state.crew.length}`, x + 150, y + 16, 15, '#ffe8d0'); btn(x, y, 270, h, () => { sfx.click(); openPanel('crew'); }, 'crewChip'); return; }
   const miss = needs.length > 0, wh = whOf(F), cap = whCap(F), tot = whTotal(F), low = tot < cap * tune.autoBelow, ord = onOrder(F);
@@ -6042,7 +6241,7 @@ function drawJobs(P, t) { // the jobs page of the office
   rrect(x0 + w - 300, P.y + 74, 300, 34, 9, 'rgba(0,0,0,0.25)', '#e0b84a', 1.5); for (let i = 0; i < 5; i++) poly([0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(k => { const a = -Math.PI / 2 + k * Math.PI / 5, rr = k % 2 ? 3 : 7; return [x0 + w - 286 + i * 15 + Math.cos(a) * rr, P.y + 91 + Math.sin(a) * rr]; }), i < rl ? '#ffd34a' : '#4a4a4a');
   text(`Reputazione: ${REP_NAMES[rl]}`, x0 + w - 204, P.y + 85, 12, '#fff', 'left'); text(rl >= 5 ? 'al massimo' : `ancora ${toNext} ${toNext === 1 ? 'commessa' : 'commesse'} per crescere`, x0 + w - 204, P.y + 99, 10, '#cfd6dd', 'left');
   text(`In corso ${J.active.length}/${maxJobs()}`, x0, P.y + 128, 17, '#ffe08a', 'left');
-  text('I pezzi finiti arrivano in magazzino e vanno alla commessa: a fine commessa arriva il premio.', x0 + 170, P.y + 128, 12, '#cfd6dd', 'left');
+  scrollText('I pezzi finiti arrivano in magazzino e vanno alla commessa: a fine commessa arriva il premio.', x0 + 170, P.y + 128, w - 170, 12, '#cfd6dd', 'left'); // inside its box, sliding if long
   if (!J.active.length) text('Nessuna commessa in corso: scegline una qui sotto', x0 + 20, P.y + 166, 14, '#9aa4ad', 'left');
   for (let i = maxJobs(); i < MAX_JOBS; i++) { const y = P.y + 146 + i * 58; rrect(x0, y, w, 50, 10, 'rgba(0,0,0,0.15)', 'rgba(255,255,255,0.08)', 1); text('Posto bloccato: cresce con la reputazione', x0 + w / 2, y + 25, 13, '#7d8790'); }
   J.active.forEach((j, i) => {
@@ -6145,7 +6344,64 @@ function drawStorePanel(t) { // tapping the warehouse: what is set aside, what t
   });
   if (pages > 1) { button('<', P.x + 26, P.y + P.h - 54, 60, 38, () => { state.storePage = (state.storePage + pages - 1) % pages; sfx.click(); }, { size: 18, name: 'stPrev' }); text(`Pagina ${state.storePage + 1} di ${pages}`, P.x + P.w / 2, P.y + P.h - 35, 14, '#e6e1d3'); button('>', P.x + P.w - 86, P.y + P.h - 54, 60, 38, () => { state.storePage = (state.storePage + 1) % pages; sfx.click(); }, { size: 18, name: 'stNext' }); }
 }
-function drawOfficePanel(t) { // the office PCs: stock by material, then buy: pick a material, a supplier (prices change every week) and how many bars
+function drawOfficePhone(t) { // phone: big tabs, the materials a few rows to a page (two arrows), every control at least a finger wide
+  const b = whSiteOf(); if (!b) { state.panel = null; return; }
+  const tab = state.officeTab || 'buy', J = jobsOf(), many = state.buildings.length > 1, PT = PTCH(), T1 = PTXT(), T2 = PTXT(10), bh = PT - 8;
+  const P = panelFrame(tab === 'jobs' ? 'Ufficio · Commesse' : `Ufficio · Acquisti${many ? ' · ' + b.name : ''}`, 1260, 700, () => { state.panel = null; });
+  const x0 = P.x + 16, w0 = P.w - 32; let y = P.y + 70;
+  [['buy', 'Acquisti'], ['jobs', (n => `Commesse${n ? ' · ' + n : ''}`)(J.offers.filter(o => !o.locked).length)], ['ledger', 'Bilancio']].forEach(([id, lab], i) => {
+    const x = x0 + i * 218, on = tab === id;
+    rrect(x, y, 210, bh, 9, on ? '#f2c230' : 'rgba(255,255,255,0.08)', on ? '#7a5a10' : '#3a4148', on ? 2.5 : 1.5); scrollText(lab, x + 105, y + bh / 2, 190, T1, on ? '#2b2410' : '#fff');
+    if (id === 'jobs' && J.offers.length && !J.seen) { rrect(x + 182, y - 6, 28, 26, 13, '#d8433a', '#fff', 1.5); text('!', x + 196, y + 7, 16, '#fff'); }
+    btn(x, y, 210, PT, () => { if (id === 'ledger') { openPanel('ledger'); sfx.click(); return; } state.officeTab = id; if (id === 'jobs') J.seen = true; sfx.click(); }, 'otab_' + id);
+  });
+  if (tab === 'jobs') { J.seen = true; const dy = Math.max(0, y + bh - (P.y + 108)); return drawJobs({ x: P.x, y: P.y + dy, w: P.w, h: P.h - dy }, t); } // the jobs page starts below the big phone tabs, not under them
+  button('Pezzi finiti ▸ Magazzino', x0 + w0 - 380, y, 380, bh, () => { state.panel = 'store'; sfx.click(); }, { color: '#7ef0a0', size: T1, name: 'toStore' });
+  y += PT;
+  if (many) {
+    const n = state.buildings.length, tw = Math.min(230, (w0 - 8 * n) / n), cur = whSiteOf();
+    state.buildings.forEach((bb, i) => { const bx = x0 + i * (tw + 8), on = bb === cur; rrect(bx, y, tw, bh, 8, on ? '#5bc7ff' : 'rgba(255,255,255,0.08)', on ? '#fff' : '#3a4148', on ? 2 : 1.2); scrollText(bb.name, bx + tw / 2, y + bh / 2, tw - 14, PTXT(11), on ? '#14283c' : '#fff'); btn(bx, y, tw + 8, PT, () => { state.whSite = bb.id; state.storePage = 0; state.cartPage = 0; sfx.click(); }, 'whSite' + i); });
+    y += PT;
+  }
+  const C = state.cart = state.cart && state.cart.b === b.id ? state.cart : { b: b.id, n: {} }, wh = whOf(b);
+  const cap = whCap(b), tot = whTotal(b), ord = onOrder(b), room = Math.max(0, cap - tot - ord), step = cartStep(b), kinds = cartKinds(b);
+  const sum = () => Object.values(C.n).reduce((a, n) => a + n, 0), chosen = () => Object.keys(C.n).filter(k => C.n[k] > 0), autos = autoMatsOf(b);
+  scrollText(`Magazzino ${tot}/${cap}${ord ? ` · ${ord} in arrivo` : ''}${sum() ? ` · +${sum()} da ordinare` : ''} · settimana ${weekNum() + 1}: prezzi tra ${daysTxt(7 - (dayNum() % 7))} · fino a ${kinds} ${kinds === 1 ? 'materiale' : 'materiali'} per ordine`, x0 + w0 / 2, y + 16, w0, PTXT(10), '#ffe08a');
+  y += 36;
+  const footY = P.y + P.h - PT - 6, per = Math.max(1, Math.floor((footY - y) / PT)), pages = Math.ceil(MATS.length / per); state.cartPage = Math.max(0, Math.min(state.cartPage || 0, pages - 1));
+  let cost = 0; MATS.forEach(m => { cost += Math.ceil((C.n[m.id] || 0) * supPrice(supOf(m.id), m.id)); });
+  MATS.forEach((m, i) => {
+    if (Math.floor(i / per) !== state.cartPage) return;
+    const yy = y + (i % per) * PT, open = matOpen(m), si = supOf(m.id), pr = supPrice(si, m.id), n = C.n[m.id] || 0, have = wh.stock[m.id] || 0, on = !!autos[m.id];
+    rrect(x0, yy, w0, bh, 10, n ? 'rgba(91,199,255,0.16)' : HT().card, n ? '#5bc7ff' : 'rgba(255,255,255,0.1)', n ? 2 : 1);
+    rrect(x0 + 10, yy + bh / 2 - 12, 34, 24, 3, open ? m.col : '#3a3a3a', '#1b1b1b', 1.5);
+    scrollText(m.name, x0 + 54, yy + bh * 0.32, 150, T1, open ? '#fff' : '#7d8790', 'left');
+    if (!open) { scrollText(`si sblocca al livello ${m.lvl}`, x0 + 54, yy + bh * 0.72, 190, T2, '#ffb35b', 'left'); return; }
+    scrollText(`in magazzino ${have}`, x0 + 54, yy + bh * 0.72, 150, T2, have ? '#b9c4ce' : '#ff8a7a', 'left');
+    const sups = SUPPLIERS.map((s2, k) => k).filter(k => SUPPLIERS[k].mats.includes(m.id)).sort((a, c) => supPrice(a, m.id) - supPrice(c, m.id));
+    rrect(x0 + 216, yy + 4, 330, bh - 8, 8, 'rgba(0,0,0,0.2)', 'rgba(255,255,255,0.12)', 1);
+    scrollText(`${SUPPLIERS[si].name}${si === sups[0] ? ' · più conveniente' : ''}  ▸`, x0 + 226, yy + bh * 0.32, 310, PTXT(10), si === sups[0] ? '#9ce8b4' : '#ffe08a', 'left');
+    scrollText(`${pr.toFixed(2).replace('.', ',')} a barra · arriva in ${hoursTxt(supHours(si))}`, x0 + 226, yy + bh * 0.72, 310, PTXT(9), '#cfd6dd', 'left');
+    btn(x0 + 216, yy, 330, bh, () => { state.supMat = m.id; sfx.click(); }, 'sup_' + m.id);
+    const full = !n && chosen().length >= kinds, left = room - sum(), lim = () => toast(`In ${b.name} un ordine può avere al massimo ${kinds} ${kinds === 1 ? 'materiale' : 'materiali'}`, '#ffb35b');
+    let cx = x0 + w0 - 8 - (76 + 56 + 76 + 130 + 170 + 4 * 8) + 8;
+    button('−', cx, yy, 76, bh, () => { C.n[m.id] = Math.max(0, n - step); if (!C.n[m.id]) delete C.n[m.id]; sfx.click(); }, { enabled: n > 0, size: 36, name: 'cm_' + m.id }); cx += 84;
+    text(String(n), cx + 20, yy + bh / 2, T1 + 4, n ? '#fff' : '#7d8790'); cx += 48;
+    button('+', cx, yy, 76, bh, () => { if (left <= 0) return; if (full) return lim(); C.n[m.id] = n + Math.min(step, left); sfx.click(); }, { enabled: left > 0 && !full, size: 36, name: 'cp_' + m.id }); cx += 84;
+    button('Riempi', cx, yy, 130, bh, () => { if (left <= 0) return; if (full) return lim(); C.n[m.id] = n + left; sfx.click(); }, { enabled: left > 0 && !full, size: PTXT(11), name: 'cf_' + m.id }); cx += 138;
+    button(on ? 'Auto: SÌ' : 'Auto: NO', cx, yy, 170, bh, () => { wh.autoMats = { ...autos, [m.id]: !on }; if (!wh.autoMats[m.id]) delete wh.autoMats[m.id]; sfx.click(); autoOrder(b); save(); }, { color: on ? '#7ef0a0' : '#e6e1d3', size: PTXT(11), name: 'auto_' + m.id });
+  });
+  const s = sum(), ch = chosen();
+  if (pages > 1) { button('<', x0, footY, 90, bh, () => { state.cartPage = (state.cartPage + pages - 1) % pages; sfx.click(); }, { size: 36, name: 'cartPrev' }); text(`${state.cartPage + 1}/${pages}`, x0 + 150, footY + bh / 2, T1, '#e6e1d3'); button('>', x0 + 210, footY, 90, bh, () => { state.cartPage = (state.cartPage + 1) % pages; sfx.click(); }, { size: 36, name: 'cartNext' }); }
+  if (s) button('Svuota', x0 + w0 - 340 - 8 - 190, footY, 190, bh, () => { C.n = {}; sfx.click(); }, { color: '#9aa4ad', size: T1, name: 'cartClear' });
+  button(s ? `Ordina · ${fmt(cost)}` : room ? 'Scegli quanto ordinare' : 'Magazzino pieno', x0 + w0 - 340, footY, 340, bh, () => {
+    let got = 0; for (const k of ch) { const before = whOf(b).orders.length; orderBars(b, C.n[k], true, k, supOf(k)); if (whOf(b).orders.length > before) got++; }
+    C.n = {}; sfx.click(); toast(got ? `Ordinati ${got} ${got === 1 ? 'materiale' : 'materiali'}: ${got === 1 ? 'arriva un camion' : 'arrivano ' + got + ' camion'}` : whCap(b) - whTotal(b) - onOrder(b) <= 0 ? 'Magazzino pieno, contando gli ordini già in arrivo' : 'Monete insufficienti', got ? '#7ef0a0' : '#ffb35b'); save();
+  }, { enabled: s > 0 && state.coins >= cost, color: '#7ef0a0', size: T1 + 2, name: 'cartGo' });
+  if (state.supMat && matOpen(matOf(state.supMat))) drawSupMenu(P, state.supMat);
+}
+function drawOfficePanel(t) {
+  if (SMALL()) return drawOfficePhone(t); // the office PCs: stock by material, then buy: pick a material, a supplier (prices change every week) and how many bars
   const b = whSiteOf(); if (!b) { state.panel = null; return; }
   const tab = state.officeTab || 'buy', J = jobsOf(), many = state.buildings.length > 1;
   const P = panelFrame(tab === 'jobs' ? 'Ufficio · Commesse' : `Ufficio · Acquisti${many ? ' · ' + b.name : ''}`, 1100, many && tab !== 'jobs' ? 640 : 600, () => { state.panel = null; }), wh = whOf(b), cap = whCap(b), tot = whTotal(b), ord = onOrder(b);
@@ -6267,7 +6523,37 @@ function endShift() {
 }
 // ---- Calendar: pick a day and the factory runs on its own until that morning; machines break more often meanwhile
 const dateOf = d => { const m = Math.floor(d / 30); return { day: (d % 30) + 1, month: MONTHS[(m + 2) % 12], year: Math.floor(m / 12) + 1 }; };
+function drawCalendarPhone(t) { // phone: a 6 x 5 grid of big days on the left, the rules and the Simula button on the right
+  const today = dayNum(), m0 = Math.floor(today / 30), mo = m0 + (state.calMonth || 0), last = skipReady() ? today + tune.skipMaxDays : today, ready = skipReady(), PT = PTCH(), T1 = PTXT(), T2 = PTXT(10);
+  const P = panelFrame('Calendario', 1260, 700, () => { state.panel = null; }), D = dateOf(mo * 30);
+  const gx = P.x + 16, gy = P.y + 150, cw = 6 * 0 + PT * 1.3 - 8, ch = PT - 8, cp = PT * 1.3;
+  if (mo > m0) button('<', P.x + 16, P.y + 70, cp - 8, ch, () => { state.calMonth--; sfx.click(); }, { size: 36, name: 'calPrev' });
+  if ((mo + 1) * 30 <= last) button('>', P.x + 16 + cp * 5, P.y + 70, cp - 8, ch, () => { state.calMonth++; sfx.click(); }, { size: 36, name: 'calNext' });
+  text(`${D.month} · Anno ${D.year}`, gx + cp * 3 - 4, P.y + 70 + ch / 2, PTXT(14), '#fff');
+  const siteDay = TIER() < 4 && siteProgress() < 1 ? today + siteDaysLeft() : -1;
+  for (let i = 0; i < 30; i++) {
+    const d = mo * 30 + i, x = gx + (i % 6) * cp, y = gy + Math.floor(i / 6) * PT;
+    const past = d < today, isToday = d === today, ok = d > today && d <= last, sel = state.calPick === d;
+    rrect(x, y, cw, ch, 10, sel ? '#5bc7ff' : isToday ? '#f2c230' : ok ? HT().card : 'rgba(0,0,0,0.3)', sel ? '#fff' : isToday ? '#7a5a10' : ok ? '#59626b' : '#2e3338', sel ? 3 : 1.5);
+    text(String(i + 1), x + cw / 2, y + ch / 2 - (isToday || d === siteDay ? 12 : 0), T1, sel || isToday ? '#1b1b1b' : ok ? '#fff' : '#5a6068');
+    if (isToday) text('oggi', x + cw / 2, y + ch / 2 + 18, T2, '#2b2410');
+    else if (d === siteDay) text('nuova sede', x + cw / 2, y + ch / 2 + 18, T2, sel ? '#14283c' : '#5bc7ff');
+    if (past) { ctx.strokeStyle = 'rgba(255,255,255,0.12)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x + 10, y + ch - 10); ctx.lineTo(x + cw - 10, y + 10); ctx.stroke(); }
+    if (ok) btn(x, y, cw + 8, PT, () => { state.calPick = d; sfx.click(); }, 'calDay' + i);
+  }
+  const rx = P.x + 16 + cp * 6 + 14, rw = P.x + P.w - 16 - rx, rd = skipReadyDay(), Dn = dateOf(rd);
+  rrect(rx, P.y + 70, rw, 100, 10, ready ? 'rgba(126,240,160,0.15)' : 'rgba(216,67,58,0.18)', ready ? '#7ef0a0' : '#ff8a7a', 1.5);
+  scrollText(`Simula al massimo ${daysTxt(tune.skipMaxDays)}`, rx + rw / 2, P.y + 100, rw - 20, T1, '#fff');
+  scrollText(ready ? `1 volta ogni ${Math.round(tune.skipEveryDays / 30)} mesi · disponibile ora` : `di nuovo il ${Dn.day} ${Dn.month.slice(0, 3)} (tra ${daysTxt(rd - today)})`, rx + rw / 2, P.y + 142, rw - 20, T2, ready ? '#9ce8b4' : '#ffb3a8');
+  if (state.calPick != null) {
+    const n = state.calPick - today, Dp = dateOf(state.calPick);
+    wrapText(`Fino al ${Dp.day} ${Dp.month} alle 08:00 · ${daysTxt(n)} di lavoro`, rx, P.y + 214, rw, T1, '#fff', T1 + 6, 'left');
+    wrapText(`Simulando i guasti sono più probabili del ${Math.round((tune.skipBreakMult - 1) * 100)}%: al primo guasto la simulazione si ferma e ti porta alla macchina`, rx, P.y + 300, rw, T2, '#ffb35b', T2 + 6, 'left');
+    button('Simula', rx, P.y + P.h - PT - 20, rw, PT - 8, () => startSkip(state.calPick), { color: '#7ef0a0', size: PTXT(14), name: 'calGo' });
+  } else wrapText(ready ? `Scegli un giorno, fino a ${daysTxt(tune.skipMaxDays)} da oggi: la fabbrica lavora da sola fino a quella mattina` : `Simulazione già usata: la prossima tra ${daysTxt(skipReadyDay() - today)}`, rx, P.y + 214, rw, T1, ready ? '#cfd6dd' : '#ffb3a8', T1 + 6, 'left');
+}
 function drawCalendar(t) {
+  if (SMALL()) return drawCalendarPhone(t);
   const today = dayNum(), m0 = Math.floor(today / 30), mo = m0 + (state.calMonth || 0), last = skipReady() ? today + tune.skipMaxDays : today, ready = skipReady();
   const P = panelFrame('Calendario', 820, 600, () => { state.panel = null; });
   const D = dateOf(mo * 30);
@@ -6367,7 +6653,31 @@ function replaceMachine(m) {
   state.coins -= cost; m.age = 0; m.broken = null; sfx.ding(); state.panel = null;
   toast(mSay(m.type, mkOf(m), `{name} sostituit{a} con {un} nuov{a}: -${fmt(cost)} monete`), '#7ef0a0'); save();
 }
+function drawClockPhone(t) { // phone: one row of big buttons (date, stop, three speeds), each a finger apart
+  const PT = PTCH(), h = PT - 6, y = 2, x = 262, cw = 290, nk = nightK(), stop = !!state.timeStop, off = !onShift(), cy = y + h / 2, T1 = PTXT(), T2 = PTXT(10);
+  rrect(x, y, cw, h, 10, HT().panel, stop ? '#ff8a7a' : HT().edge, 2);
+  ctx.save(); ctx.translate(x + 28, cy); ctx.scale(1.5, 1.5);
+  if (nk < 0.5) { ctx.beginPath(); ctx.ellipse(0, 0, 7, 7, 0, 0, Math.PI * 2); ctx.fillStyle = '#ffd34a'; ctx.fill(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; line([Math.cos(a) * 9, Math.sin(a) * 9], [Math.cos(a) * 12, Math.sin(a) * 12], '#ffd34a', 1.5); } }
+  else { ctx.beginPath(); ctx.ellipse(0, 0, 8, 8, 0, 0, Math.PI * 2); ctx.fillStyle = '#e8e2c8'; ctx.fill(); ctx.beginPath(); ctx.ellipse(4, -3, 7, 7, 0, 0, Math.PI * 2); ctx.fillStyle = '#3a2416'; ctx.fill(); }
+  ctx.restore();
+  scrollText(clockText(), x + 56, cy, 84, PTXT(11), off ? '#9fb3d6' : '#ffe8b0', 'left'); // the time and the date, each in its own box
+  scrollText(stop ? 'Tempo fermo' : off ? 'Fuori turno · macchine ferme' : dateText(), x + 146, cy, cw - 146 - 8, PTXT(8), stop ? '#ffb3a8' : off ? '#9fb3d6' : '#ffe8b0', 'left');
+  btn(x, y, cw + 6, h, () => { sfx.click(); openPanel('calendar'); state.calMonth = 0; state.calPick = null; }, 'calendar');
+  const px = x + cw + 6, pw = PT - 6;
+  rrect(px, y, pw, h, 8, stop ? '#ff8a7a' : HT().panel, stop ? '#7a2a20' : HT().edge, 2);
+  if (stop) poly([[px + pw / 2 - 9, cy - 13], [px + pw / 2 + 11, cy], [px + pw / 2 - 9, cy + 13]], '#2b2410');
+  else { rrect(px + pw / 2 - 12, cy - 13, 8, 26, 1, '#ffe8b0'); rrect(px + pw / 2 + 4, cy - 13, 8, 26, 1, '#ffe8b0'); }
+  btn(px, y, pw + 6, h, toggleTime, 'timeStop');
+  speeds().forEach((sp, i) => {
+    const bx = px + PT + i * PT, on = !stop && state.speed === sp;
+    rrect(bx, y, pw, h, 8, on ? HT().accent : HT().panel, on ? '#7a5a10' : HT().edge, 2);
+    for (let k = 0; k <= i; k++) poly([[bx + pw / 2 - 12 + k * 8 - i * 4, cy - 22], [bx + pw / 2 - 4 + k * 8 - i * 4, cy - 14], [bx + pw / 2 - 12 + k * 8 - i * 4, cy - 6]], on ? '#2b2410' : '#ffe8b0');
+    text(`x${sp}`, bx + pw / 2, cy + 14, PTXT(9), on ? '#2b2410' : '#ffe8b0');
+    btn(bx, y, pw + 6, h, () => { state.speed = sp; state.timeStop = false; sfx.click(); if (sp > 1 && !state.toldFast) { state.toldFast = true; toast('Tempo veloce: durante il turno le macchine si guastano più spesso!', '#ffb35b'); } }, 'speed' + i);
+  });
+}
 function drawClock(t) { // the time and date, a sun or moon, the stop button and the three speeds
+  if (SMALL()) return drawClockPhone(t);
   const x = 262, y = 12, nk = nightK(), stop = !!state.timeStop, off = !onShift();
   rrect(x, y, 300, 40, 10, HT().panel, stop ? '#ff8a7a' : HT().edge, 2);
   const cy = y + 20;
@@ -6587,6 +6897,7 @@ const scenes = {
       else if (state.panel === 'crew') drawCrew(t);
       else if (state.panel === 'calendar') drawCalendar(t);
       else if (state.panel === 'netpick') drawNetPick(t);
+      else if (state.panel === 'rack') drawRackMenu(t);
       else if (state.panel === 'schema') drawSchema(t);
       else if (state.panel === 'ledger') drawLedger(t);
       else if (state.panel === 'power') drawPowerPanel(t);
@@ -6639,7 +6950,7 @@ function startGame(cont) {
   SAVE_KEY = MAIN_KEY;
   if (cont && hasSave()) { if (!load()) { reset(); state.introT = 0; scene = 'intro'; startAudio(); return; } scene = 'play'; startAudio(); return; }
   if (!cont && hasSave()) { if (!confirmNew) { confirmNew = 1; return; } confirmNew = 0; wipeSave(); }
-  reset(); state.introT = 0; scene = 'intro'; startAudio(); if (!storeGet(VIDEO_KEY)) openVideo();
+  reset(TITLE_WS || undefined); TITLE_WS = 0; state.introT = 0; scene = 'intro'; startAudio(); if (!storeGet(VIDEO_KEY)) openVideo();
 }
 function pickButton(x, y) { // the button a tap at (x, y) means: the top one under the finger; on a phone a small button also takes a tap that lands just beside it (the nearest one when several do)
   const near = [], inside = b => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h; let cover = null;
@@ -6671,6 +6982,11 @@ function step() {
 let last, acc = 0, ALPHA = 1;
 function tick() {
   const now = clock.now();
+  if (LAY) { // the world's layout is worked out a slice per frame; the intro and the game wait for it (a short loading frame) rather than stall on the first draw
+    const need = (scene === 'intro' || scene === 'play') && !worldReady();
+    layoutPump(need ? tune.layoutGateMs : tune.layoutSliceMs);
+    if (need && LAY) { last = now; acc = 0; ctx.setTransform(VIEW_R, 0, 0, VIEW_R, 0, 0); ctx.fillStyle = '#141008'; ctx.fillRect(0, 0, W, H); text('Carico la città...', W / 2, H / 2, 26, '#e8dcc0'); return; }
+  }
   acc += Math.min(now - last, 0.25); last = now;
   while (acc >= STEP) { GRID_V++; step(); acc -= STEP; }
   ALPHA = acc / STEP;
@@ -6679,8 +6995,9 @@ function tick() {
 function drawFrame() { ctx.setTransform(VIEW_R, 0, 0, VIEW_R, 0, 0); scenes[scene].draw(); }
 ORDER.forEach(t => { for (let mk = 1; mk <= 5; mk++) machImg(t, mk); }); // start loading every machine sprite
 const FT = { avg: 1 / 60, at: 0, last: 0 }; // frame time, smoothed
+let CAP_EXTRA = 0; // seconds a frame is meant to take beyond 1/60 (the frame cap), so a capped game is not mistaken for a slow one
 function adaptRes() { // a slow device draws fewer pixels (a little softer, much smoother); a fast one goes back to full sharpness
-  if (!tune.autoRes) return; const now = performance.now(), dt = FT.last ? (now - FT.last) / 1000 : 1 / 60; FT.last = now; if (dt > 0.5) return; // a tab that was hidden is not slow
+  if (!tune.autoRes) return; const now = performance.now(), dt = FT.last ? Math.max(1 / 240, (now - FT.last) / 1000 - CAP_EXTRA) : 1 / 60; FT.last = now; if (dt > 0.5) return; // a tab that was hidden is not slow
   FT.avg += (dt - FT.avg) * 0.05; if (now - FT.at < 2500) return;
   if (FT.avg > 1 / tune.resLowFps && RES > tune.resMin) { RES = Math.max(tune.resMin, RES * 0.8); FT.at = now; fit(); }
   else if (FT.avg < 1 / tune.resHighFps && RES < 1) { RES = Math.min(1, RES * 1.15); FT.at = now; fit(); }
@@ -6690,7 +7007,20 @@ function loopError(e) { /* the game goes on after a failed frame: the error is s
   acc = 0; // a step that failed must not leave time owing
   if (LOOP_ERRORS++ < 20) setTimeout(() => { throw e; });
 }
-function frame() { requestAnimationFrame(frame); try { tick(); adaptRes(); } catch (e) { loopError(e); } }
+let lastInput = -9, lastRun = 0;
+for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'keydown', 'wheel', 'touchstart']) addEventListener(ev, () => { lastInput = clock.now(); }, { capture: true, passive: true });
+function frameCap(now) { // fps ceiling for this moment: lower in the title, pause and panels, and in the city view when nobody touches anything; a touch or key lifts it at once so input stays responsive
+  if (now - lastInput < tune.fpsWakeSec) return tune.fpsPlay;
+  if (scene === 'title' || scene === 'pause' || (scene === 'play' && state && state.panel)) return Math.min(tune.fpsPlay, tune.fpsMenu);
+  if (scene === 'play' && state && state.town && !state.tween && now - lastInput > tune.fpsIdleSec) return Math.min(tune.fpsPlay, tune.fpsCityIdle);
+  return tune.fpsPlay;
+}
+function frame() {
+  requestAnimationFrame(frame);
+  const now = clock.now(), cap = Math.max(1, frameCap(now)); if (now - lastRun < 1 / cap - 0.0035) return; // skip this vsync
+  lastRun = now; CAP_EXTRA = Math.max(0, 1 / cap - 1 / 60);
+  try { tick(); adaptRes(); } catch (e) { loopError(e); }
+}
 function timer() { if (document.visibilityState === 'visible' && clock.now() - last > 0.1) { try { tick(); } catch (e) { loopError(e); } } }
 
 // ---- What a check can read and drive (?manual=1 stops the loop; players never see it) ----
@@ -6711,7 +7041,9 @@ addEventListener('pagehide', saveOnHide);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveOnHide(); }); // a phone can end the app while it is in the background: save when it leaves the screen
 
 restoreFromNative();
-reset();
+let TITLE_WS = Math.floor(Date.now() % 900000) + 1; // the world of the next new game, worked out while the title is up
+let bootWs = TITLE_WS; try { const raw = storeGet(SAVE_KEY), d = raw && wlParse(raw); if (d && typeof d === 'object' && isFinite(d.worldSeed)) bootWs = Math.round(d.worldSeed); } catch (_) { /* no readable save: the new game's world */ } // with a save, the title works out its world (Continue is the likely tap)
+reset(bootWs);
 scene = params.get('scene') || 'title';
 last = clock.now();
 if (params.get('manual') === '1') drawFrame();

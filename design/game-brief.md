@@ -286,3 +286,13 @@ Nessun fallimento *(you said)*. La sfida è di ottimizzazione: verso il 3°-5° 
 (After play) Menu e schermata principale rivisti: i testi troppo lunghi non si accorciano più ma scorrono dentro la casella; nomi interi delle macchine; menu pausa alzato (iterazione 154).
 
 (After play) Nuove icone degli attrezzi dei minigiochi (chiave dinamometrica, crimpatrice, tester) dal branch funny-brown, disegnate in codice (iterazione 155).
+
+(After play) Città senza sfarfallii e macchie all'ingresso, avvio più fluido, 30 fps in pausa/menu, layout per telefono per HUD, barra, Ufficio, Squadra, Calendario (iterazione 156).
+
+(After play) Telefono, Ufficio > Commesse: la riga di spiegazione non sta più sotto le linguette (iterazione 157).
+
+(After play) Toccando il rack o il PC si apre un menu: collega, sposta, ruota, vendi (iterazione 158).
+
+(After play) Telefono: testi della barra in alto e del Menu più piccoli, orologio e data nelle loro caselle (iterazione 159).
+
+(After play) Il click sull'immagine del rack ora prende sempre (area con margine per il dito, davanti/dietro alle macchine) (iterazione 160).

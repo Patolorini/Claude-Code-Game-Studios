@@ -56,6 +56,8 @@ window.CONFIG = {
   phoneTextGrow: { value: 1.45, min: 1, max: 2, step: 0.05 },   // di quanto cresce un testo piccolo sul telefono
   phoneTextRoom: { value: 1.2, min: 1, max: 1.6, step: 0.05 },  // quanto spazio in più può prendere (poi si stringe)
   phoneTouch: { value: 44, min: 30, max: 64, step: 2 },         // un pulsante piccolo prende i tocchi entro questa misura (pixel veri)
+  phoneHalf: { value: 40, min: 30, max: 56, step: 2 },          // layout telefono: passo minimo tra due pulsanti vicini, in dp (40 = 20 dp di mezza misura sicura)
+  phoneText: { value: 12, min: 9, max: 16, step: 1 },           // layout telefono: testo principale, in dp
   guideFullSec: { value: 18, min: 3, max: 60, step: 1 },        // secondi in cui un consiglio di Noah resta aperto intero, poi si chiude del tutto (tocca Noah per riaprirlo)
   skipBreakMult: { value: 1.5, min: 1, max: 5, step: 0.1 },   // simulando fino a un giorno del calendario i guasti sono così più probabili (1,5 = +50%)
   skipMaxDays: { value: 15, min: 1, max: 365, step: 1 },        // quanti giorni avanti si possono simulare al massimo
@@ -197,6 +199,15 @@ window.CONFIG = {
   shed4Rows: { value: 14, min: 3, max: 26, step: 1 },
   shed4Lvl: { value: 34, min: 1, max: 60, step: 1 },
   shed4Cost: { value: 18000, min: 0, max: 90000, step: 100 },
+
+  // ---- Prestazioni ----
+  layoutSliceMs: { value: 6, min: 1, max: 30, step: 1 },      // ms per frame che il gioco dedica a preparare la città (a pezzi, così nessun fotogramma si blocca)
+  layoutGateMs: { value: 30, min: 5, max: 100, step: 5 },     // idem mentre il gioco aspetta la città (schermata di caricamento)
+  fpsPlay: { value: 60, min: 15, max: 120, step: 5 },         // fotogrammi al secondo nel gioco normale
+  fpsMenu: { value: 30, min: 10, max: 120, step: 5 },         // tetto nel titolo, nella pausa e con un pannello aperto (risparmia batteria)
+  fpsCityIdle: { value: 30, min: 10, max: 120, step: 5 },     // tetto nella vista città quando non tocchi nulla
+  fpsIdleSec: { value: 1.5, min: 0.2, max: 10, step: 0.1 },   // secondi senza tocchi prima del tetto della città
+  fpsWakeSec: { value: 0.4, min: 0, max: 2, step: 0.1 },      // dopo un tocco o un tasto il gioco torna a pieno ritmo per questi secondi
 
   // ---- Video intro ----
   introLength: { value: 14, min: 4, max: 40, step: 0.5 },     // s del sorvolo sulla città fino alla fabbrica
