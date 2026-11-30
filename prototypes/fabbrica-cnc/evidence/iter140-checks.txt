@@ -1,0 +1,67 @@
+== run-all.sh
+ok   qa.js: sandbox skills -> ok ERRORS 0 
+ok   qa2.js: ERRORS 0  
+ok   vis.t.js: {"site":"Grande stabilimento","stage":4,"issues":{}} ERR [] 
+ok   walls.t.js: } ERR [] 
+ok   off.t.js: ERR [] 
+ok   preload.t.js: listed 201 asked 201 pending 0 bad [] not listed [] listed but gone [] ERR [] 
+
+== codec fuzz (node, code taken from index.html)
+random roundtrips bad: 0
+big json 184332 packed 29361 same true
+flipped -> rejected  truncated -> rejected  garbage -> rejected  json parse -> {"a":1} null
+
+== save140.t.js (a fake Capacitor Preferences and ScreenOrientation in the page)
+{
+ "landscapeLock": [
+  "landscape"
+ ],
+ "format": {
+  "jsonBytes": 9530,
+  "packedBytes": 5045,
+  "ratio": 0.53,
+  "startsWith": "WLF1:",
+  "identical": true,
+  "notJson": true
+ },
+ "saveWrites": {
+  "stored": "WLF1:",
+  "nativeCalls": [
+   "set fabbricaCNC_v9"
+  ],
+  "nativeSame": true
+ },
+ "loadPacked": {
+  "ok": true,
+  "again": true,
+  "stable": true
+ },
+ "oldJsonSave": {
+  "ok": true,
+  "rewrittenCompact": "WLF1:",
+  "prevKeptAsRead": true
+ },
+ "damaged": {
+  "damagedDecodes": false,
+  "fellBackToPrev": true,
+  "keptTheBadOne": true
+ },
+ "nativeRestore": {
+  "lost": true,
+  "restored": true
+ },
+ "nativeRemove": {
+  "calls": [
+   "remove fabbricaCNC_v9"
+  ],
+  "gone": true
+ },
+ "exportImport": {
+  "shown": "WLF1:",
+  "okPacked": true,
+  "okJson": true,
+  "okBad": false,
+  "okNope": false
+ }
+}
+ERR []

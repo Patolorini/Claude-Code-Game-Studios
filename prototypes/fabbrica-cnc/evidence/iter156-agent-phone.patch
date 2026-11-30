@@ -1,0 +1,320 @@
+diff --git a/prototypes/fabbrica-cnc/config.js b/prototypes/fabbrica-cnc/config.js
+index 14b52bd..462823b 100644
+--- a/prototypes/fabbrica-cnc/config.js
++++ b/prototypes/fabbrica-cnc/config.js
+@@ -56,6 +56,8 @@ window.CONFIG = {
+   phoneTextGrow: { value: 1.45, min: 1, max: 2, step: 0.05 },   // di quanto cresce un testo piccolo sul telefono
+   phoneTextRoom: { value: 1.2, min: 1, max: 1.6, step: 0.05 },  // quanto spazio in più può prendere (poi si stringe)
+   phoneTouch: { value: 44, min: 30, max: 64, step: 2 },         // un pulsante piccolo prende i tocchi entro questa misura (pixel veri)
++  phoneHalf: { value: 40, min: 30, max: 56, step: 2 },          // layout telefono: passo minimo tra due pulsanti vicini, in dp (40 = 20 dp di mezza misura sicura)
++  phoneText: { value: 12, min: 9, max: 16, step: 1 },           // layout telefono: testo principale, in dp
+   guideFullSec: { value: 18, min: 3, max: 60, step: 1 },        // secondi in cui un consiglio di Noah resta aperto intero, poi si chiude del tutto (tocca Noah per riaprirlo)
+   skipBreakMult: { value: 1.5, min: 1, max: 5, step: 0.1 },   // simulando fino a un giorno del calendario i guasti sono così più probabili (1,5 = +50%)
+   skipMaxDays: { value: 15, min: 1, max: 365, step: 1 },        // quanti giorni avanti si possono simulare al massimo
+diff --git a/prototypes/fabbrica-cnc/index.html b/prototypes/fabbrica-cnc/index.html
+index 7570ca3..ab8735e 100644
+--- a/prototypes/fabbrica-cnc/index.html
++++ b/prototypes/fabbrica-cnc/index.html
+@@ -55,6 +55,8 @@ let ctx = canvas.getContext('2d'); // swapped for the low-resolution world canva
+ const pcan = document.createElement('canvas'), pctx = pcan.getContext('2d');
+ let VIEW_R = 1, VIEW_K = 1, RES = 1; // RES: share of the screen's pixels drawn, lowered by itself when frames come too slowly
+ const SMALL = () => VIEW_K < tune.phoneBelow; // a phone-sized screen: the 1280×720 layout is shown small
++const PTCH = () => Math.max(60, Math.min(96, Math.ceil(tune.phoneHalf / VIEW_K))); // phone layout: centre-to-centre distance of neighbouring buttons, in layout px (a finger's safe half box = half of it, in dp)
++const PTXT = (dp = tune.phoneText) => Math.ceil(dp / VIEW_K); // phone layout: a text size in layout px for a size in dp
+ function fit() { // fills the window at any size and pixel ratio
+   const k = Math.min(innerWidth / W, innerHeight / H); VIEW_K = k;
+   const s = PIXEL ? Math.max(1, Math.floor(k)) : k;
+@@ -3087,6 +3089,7 @@ function button(label, x, y, w, h, fn, o = {}) {
+   scrollText(label, x + w / 2, y + h / 2 + 1, w - 14, o.size || 20, en ? (o.textColor || '#2b2410') : '#b5bcc3');
+   btn(x, y, w, h, () => { sfx.click(); fn(); }, o.name);
+ }
++const PHONE_PANELS = new Set(['office', 'crew', 'calendar']); // panels that have their own phone layout (their corner buttons are bigger)
+ function panelFrame(title, w, h, onClose) {
+   ctx.fillStyle = 'rgba(8,12,18,0.6)'; ctx.fillRect(0, 0, W, H);
+   btn(0, 0, W, H, () => {}); // blocks taps below the panel
+@@ -3099,13 +3102,13 @@ function panelFrame(title, w, h, onClose) {
+   text(title, x + w / 2, y + 31, 28, '#fff');
+   if (onClose && NAV_PANELS.has(state.panel) && panelStack.length) { // the way back: to the window you came from
+     rrect(x + 12, y + 10, 46, 40, 10, '#2f6fb0', '#183a5c', 2); line([x + 43, y + 20], [x + 27, y + 30], '#fff', 4); line([x + 27, y + 30], [x + 43, y + 40], '#fff', 4);
+-    btn(x + 6, y + 4, 58, 52, () => { sfx.click(); panelBack(); }, 'back');
++    if (SMALL() && PHONE_PANELS.has(state.panel)) btn(x, y, 76, 64, () => { sfx.click(); panelBack(); }, 'back'); else btn(x + 6, y + 4, 58, 52, () => { sfx.click(); panelBack(); }, 'back'); // on a phone the hit box is the whole corner
+   }
+   if (onClose) {
+     const cx = x + w - 52, cy = y + 10;
+     rrect(cx, cy, 40, 40, 10, '#d8433a', '#7a2620', 2);
+     line([cx + 12, cy + 12], [cx + 28, cy + 28], '#fff', 4); line([cx + 28, cy + 12], [cx + 12, cy + 28], '#fff', 4);
+-    btn(cx - 6, cy - 6, 52, 52, () => { sfx.click(); onClose(); }, 'close');
++    if (SMALL() && PHONE_PANELS.has(state.panel)) btn(cx - 22, y, 74 + 12, 64, () => { sfx.click(); onClose(); }, 'close'); else btn(cx - 6, cy - 6, 52, 52, () => { sfx.click(); onClose(); }, 'close');
+   }
+   return { x, y, w, h };
+ }
+@@ -3241,11 +3244,18 @@ function drawBottomBar(t) {
+   const sep = x => { ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(x, y0 + 14, 2, BAR_H - 28); };
+   // view: zoom and the game menu
+   const small = (x, y, lab, fn, name, up = 0, down = 0) => { rrect(x, y, 40, 38, 9, T.panel, T.edge, 1.5); text(lab, x + 20, y + 19, 20, '#fff'); btn(x - (SMALL() ? 4 : 0), y - up, 40 + (SMALL() ? 8 : 0), 38 + up + down, fn, name); }; // on a phone the hit areas reach to the edges of the bar and of the screen
++  let x = 120;
++  if (SMALL()) { // phone: zoom in, zoom out and menu are three full-height buttons a finger apart
++    const big = (bx, lab, fn, name) => { rrect(bx, by, 72, bh, 9, T.panel, T.edge, 1.5); text(lab, bx + 36, by + bh / 2, 40, '#fff'); btn(bx, by, 76, bh + 12, fn, name); };
++    big(12, '+', () => setZoom(cam.zoom * 1.2), 'hud0'); big(92, '-', () => setZoom(cam.zoom / 1.2), 'hud1');
++    rrect(172, by, 72, bh, 9, T.panel, T.edge, 1.5); rrect(190, by + 14, 11, 32, 1, '#fff'); rrect(215, by + 14, 11, 32, 1, '#fff'); text('Menu', 208, by + bh - 17, PTXT(10), '#fff');
++    btn(172, by, 76, bh + 12, () => { scene = 'pause'; confirmNew = 0; }, 'hud2'); sep(256); x = 268;
++  } else {
+   small(12, by, '+', () => setZoom(cam.zoom * 1.2), 'hud0', SMALL() ? 10 : 0, SMALL() ? 3 : 0); small(12, by + 44, '-', () => setZoom(cam.zoom / 1.2), 'hud1', SMALL() ? 3 : 0, SMALL() ? 10 : 0);
+   rrect(58, by, 44, bh, 9, T.panel, T.edge, 1.5); rrect(70, by + 24, 7, 22, 1, '#fff'); rrect(83, by + 24, 7, 22, 1, '#fff'); text('Menu', 80, by + bh - 12, 11, '#fff');
+   btn(58, by, 44, bh, () => { scene = 'pause'; confirmNew = 0; }, 'hud2');
+   sep(110);
+-  let x = 120;
++  }
+   if (!town) { // working on the floor: the five panels first, then the demolish tool
+     const nd = jobNeeds(F).length, low = whTotal(F) < whCap(F) * tune.autoBelow && !onOrder(F);
+     [['crew', 'Squadra', 'Q', (cx, cy) => { if (!personIcon('mag', 1, cx - 18, cy + 20, 38, true) || !personIcon('it', 0, cx + 18, cy + 20, 38) || !personIcon('mach', 0, cx, cy + 22, 40)) { sprite('walk0', cx - 18, cy + 18, 2, false, OP_PAL); sprite('walk0', cx, cy + 18, 2, false, MAG_PAL); sprite('walk0', cx + 18, cy + 18, 2, false, IT_PAL); } }, nd ? '!' : ''],
+@@ -3261,11 +3271,24 @@ function drawBottomBar(t) {
+   }
+   barButton(x, by, 100, bh, town ? 'Rientra' : 'Città', 'E', (cx, cy) => cityIcon(cx, cy, town), toggleTown, 'townBtn', { on: town }); x += 112;
+   // which site you are in, and the way to the others
+-  const sw = W - 12 - 150 - 12 - x;
++  const negW = SMALL() ? 116 : 150, sw = W - 12 - negW - 12 - x;
+   if (sw > 140) drawSiteSwitch(x, by, sw, bh);
+-  if (!town) barButton(W - 162, by, 150, bh, 'Negozio', 'B', (cx, cy) => machineIcon('T', cx, cy + 4, 0.6), () => { sfx.click(); openPanel('shop'); state.shopTab = 0; }, 'shop', { hot: true });
++  if (!town) barButton(W - 12 - negW, by, negW, bh, 'Negozio', 'B', (cx, cy) => machineIcon('T', cx, cy + 4, 0.6), () => { sfx.click(); openPanel('shop'); state.shopTab = 0; }, 'shop', { hot: true });
++}
++function drawSiteSwitchPhone(x, y, w, h) { // phone: wide arrows, the name slides inside its box when it is long
++  const T = HT(), n = state.buildings.length, fc = freeCells(), i = state.buildings.indexOf(F), aw = n > 1 ? 56 : 0, bx = x + aw + 4, bw = w - 2 * aw - 8;
++  rrect(x, y, w, h, 12, T.panel, T.edge, 2);
++  scrollText(`Sede ${i + 1}/${n} · cap. ${F.stage + 1}`, bx + bw / 2, y + 17, bw, PTXT(9), T.edge);
++  scrollText(F.name, bx + bw / 2, y + h / 2 + 2, bw, PTXT(11), '#fff');
++  scrollText(`${fc} celle libere`, bx + bw / 2, y + h - 17, bw, PTXT(9), fc <= 3 ? '#ffb3a8' : '#cfd6dd');
++  if (n > 1) for (const [dx, d] of [[0, -1], [w - aw, 1]]) {
++    rrect(x + dx + 4, y + 6, aw - 8, h - 12, 8, T.btn, '#1b1b1b', 1.5);
++    const cx = x + dx + aw / 2, cy = y + h / 2; poly(d < 0 ? [[cx + 8, cy - 14], [cx - 8, cy], [cx + 8, cy + 14]] : [[cx - 8, cy - 14], [cx + 8, cy], [cx - 8, cy + 14]], T.btnText);
++    btn(x + dx, y, aw, h + 12, () => switchSite(d), d < 0 ? 'sitePrev' : 'siteNext');
++  }
+ }
+ function drawSiteSwitch(x, y, w, h) { // the name of this site, free cells, and arrows to the other sites you own
++  if (SMALL()) return drawSiteSwitchPhone(x, y, w, h);
+   const T = HT(), n = state.buildings.length, fc = freeCells(), i = state.buildings.indexOf(F);
+   rrect(x, y, w, h, 12, T.panel, T.edge, 2);
+   text(`Sede ${i + 1}/${n} · cap. ${F.stage + 1}`, x + w / 2, y + 16, 12, T.edge);
+@@ -3437,9 +3460,51 @@ function callCrew(b) { // fill a site: first those waiting, then the free people
+   sfx.click(); save();
+   toast(moved ? `${moved} ${moved === 1 ? 'persona arriva' : 'persone arrivano'} in ${b.name}` : set ? `${set} ${set === 1 ? 'persona libera ora lavora' : 'persone libere ora lavorano'}` : (crewOf(b).length >= staffCap(b) ? `${b.name} è già al completo` : 'Nessuno libero nelle altre sedi: assegna "Libero" a chi vuoi spostare'), moved ? '#7ef0a0' : '#ffb35b');
+ }
++function drawCrewPhone(t, vb, P) { // phone: the people three rows by two columns a page, every button a finger wide; returns where the pickers go
++  const PT = PTCH(), bh = PT - 8, T1 = PTXT(), T2 = PTXT(10), list = crewOf(vb), cap = staffCap(vb), wait = crewWaiting(), x0 = P.x + 16, w0 = P.w - 32, others = state.buildings.filter(b => b !== vb);
++  const n = state.buildings.length, tw = Math.min(250, (w0 - 8 * n) / n);
++  state.buildings.forEach((b, i) => {
++    const x = x0 + i * (tw + 8), on = b === vb, cnt = crewOf(b).length, need = jobNeeds(b).length > 0;
++    rrect(x, P.y + 68, tw, bh, 9, on ? '#f2c230' : 'rgba(255,255,255,0.08)', on ? '#7a5a10' : '#3a4148', on ? 2.5 : 1.5);
++    scrollText(b.name + (b === F ? ' · qui' : ''), x + tw / 2, P.y + 68 + bh * 0.33, tw - 20, PTXT(11), on ? '#2b2410' : '#fff');
++    scrollText(`${cnt}/${staffCap(b)} persone`, x + tw / 2, P.y + 68 + bh * 0.72, tw - 20, T2, on ? '#2b2410' : cnt >= staffCap(b) ? '#ffb35b' : '#cfd6dd');
++    if (need) { rrect(x + tw - 18, P.y + 62, 24, 24, 12, '#d8433a', '#fff', 1.5); text('!', x + tw - 6, P.y + 74, 14, '#fff'); }
++    btn(x, P.y + 68, tw + 8, PT, () => { state.crewSite = b.id; state.crewPage = 0; state.movePick = null; sfx.click(); }, 'crewTab' + i);
++  });
++  const count = j => list.filter(cw => cw.job === j).length, needs = jobNeeds(vb);
++  let y = P.y + 68 + PT + 2;
++  scrollText(`Operatori ${count('mach')} · Magazzinieri ${count('mag')} · Informatici ${count('it')}${jobOpen('tech') ? ` · Tecnici ${count('tech')}` : ''} · Liberi ${count('none')}`, x0 + w0 / 2, y + 12, w0, T2, '#fff');
++  scrollText(needs.length ? needs[0] : 'Ogni lavoro ha qualcuno: tutto in ordine', x0 + w0 / 2, y + 12 + T2 + 8, w0, T2, needs.length ? '#ff8a7a' : '#7ef0a0');
++  y += 2 * T2 + 22;
++  const room = cap - list.length, idleHere = list.some(cw => cw.job === 'none') && crewNeedFor(vb), on = vb.autoCrew !== false;
++  button(on ? 'Automatica: SÌ' : 'Automatica: NO', x0, y, 250, bh, () => { vb.autoCrew = !on; if (!on) organizeCrew(vb); else toast(`Squadra di ${vb.name} a mano`, '#ffe08a'); sfx.click(); save(); }, { color: on ? '#7ef0a0' : '#e6e1d3', size: PTXT(11), name: 'organize' });
++  if (state.buildings.length > 1 || wait.length || idleHere) button(room > 0 ? `Chiama personale qui (+${room})` : idleHere ? 'Metti al lavoro i liberi' : 'Sede al completo', x0 + 258, y, 400, bh, () => callCrew(vb), { enabled: room > 0 || !!idleHere, size: PTXT(11), color: '#7ef0a0', name: 'callCrew' });
++  const per = 6, pages = Math.max(1, Math.ceil(list.length / per)); state.crewPage = Math.min(state.crewPage || 0, pages - 1);
++  if (pages > 1) { button('<', x0 + w0 - 330, y, 90, bh, () => { state.crewPage = (state.crewPage + pages - 1) % pages; sfx.click(); }, { size: 36, name: 'crewPrev' }); text(`${state.crewPage + 1}/${pages}`, x0 + w0 - 195, y + bh / 2, T1, '#e6e1d3'); button('>', x0 + w0 - 90, y, 90, bh, () => { state.crewPage = (state.crewPage + 1) % pages; sfx.click(); }, { size: 36, name: 'crewNext' }); }
++  y += PT + 2;
++  if (wait.length) scrollText(`${wait.length} ${wait.length === 1 ? 'persona aspetta' : 'persone aspettano'} un posto`, x0 + w0 / 2, y - 6, w0, T2, '#ffe08a');
++  if (!list.length) text('Nessuno lavora qui: tocca "Chiama personale qui"', P.x + P.w / 2, y + 120, T1, '#9aa4ad');
++  const cw2 = (w0 - 10) / 2;
++  list.forEach((cw, i) => {
++    if (Math.floor(i / per) !== state.crewPage) return;
++    const k = i % per, col = k % 2, row = Math.floor(k / 2), x = x0 + col * (cw2 + 10), yy = y + row * PT, J = JOBS[cw.job];
++    rrect(x, yy, cw2, bh, 10, HT().card, cw.job === 'none' ? '#59626b' : '#f2c230', 2);
++    ctx.save(); ctx.beginPath(); ctx.rect(x + 4, yy + 2, 56, bh - 4); ctx.clip(); const okP = personIcon(jobRole(cw.job), crewSeed(cw), x + 32, yy + 76, 70); ctx.restore(); if (!okP) sprite(cw.job === 'mach' ? 'work' : 'walk0', x + 32, yy + 50, 2.6, false, J.pal());
++    scrollText(cw.name, x + 66, yy + bh * 0.3, 128, PTXT(11), '#fff', 'left');
++    { const m = cw.job === 'mach' ? allMachines().find(x2 => x2.id === cw.m) : null; scrollText(cw.job === 'mach' ? (m ? mName(m.type, mkOf(m)) : 'aspetta una macchina') : cw.job === 'mag' ? 'porta barre e pezzi' : cw.job === 'it' ? 'tiene lontani i BUG' : cw.job === 'tech' ? `installa da solo (${Math.round(techChanceAt(vb) * 100)}%)` : 'scegli un lavoro', x + 66, yy + bh * 0.72, 128, T2, m ? '#ffe08a' : '#b9c4ce', 'left'); }
++    const jx = x + 200, jw = others.length ? 170 : cw2 - 210;
++    button(J.short, jx, yy, jw, bh, () => cycleJob(cw), { color: cw.job === 'mach' ? '#e07a2e' : cw.job === 'mag' ? '#7ed08a' : cw.job === 'it' ? '#5bc7ff' : cw.job === 'tech' ? '#b38be0' : '#9aa4ad', size: PTXT(11), name: 'job' + cw.id });
++    if (others.length) button('Sposta ▸', jx + jw + 8, yy, cw2 - 200 - jw - 18, bh, () => { state.movePick = cw.id; sfx.click(); }, { color: '#e6e1d3', size: PTXT(11), name: 'move' + cw.id });
++  });
++  { const hy = P.y + P.h - PT - 8, hired = state.crew.filter(c => c.hired).length, total = state.crew.length, roomAll = staffRoom(), left = roomAll - total;
++    scrollText(`Persone ${total}/${roomAll} · assunti ${hired} · stipendio ${fmt(wage())} al mese a testa${hired ? ` · totale ${fmt(hired * wage())} tra ${daysTxt(30 - (dayNum() % 30))}` : ''}`, x0 + 4 + (w0 - 520) / 2, hy + bh / 2, w0 - 536, T2, '#ffe08a');
++    button(left > 0 ? `Assumi (+1) · ${fmt(wage())}/mese` : 'Sedi piene', x0 + w0 - 520, hy, 300, bh, () => hireOne(vb), { enabled: left > 0, color: '#7ef0a0', size: PTXT(11), name: 'hire' });
++    button('Licenzia (-1)', x0 + w0 - 212, hy, 212, bh, () => fireOne(vb), { enabled: hired > 0, color: '#ff8a7a', size: PTXT(11), name: 'fire' }); }
++}
+ function drawCrew(t) { // the crew, site by site: tabs for every site, a job for each person, and moving people with one tap
+   const vb = state.buildings.find(b => b.id === state.crewSite) || F, list = crewOf(vb), cap = staffCap(vb), wait = crewWaiting();
+-  const P = panelFrame(`Squadra · ${state.crew.length} persone in ${state.buildings.length} ${state.buildings.length === 1 ? 'sede' : 'sedi'}`, 1100, 640, () => { state.panel = null; state.movePick = null; state.jobPick = null; });
++  const P = panelFrame(`Squadra · ${state.crew.length} persone in ${state.buildings.length} ${state.buildings.length === 1 ? 'sede' : 'sedi'}`, SMALL() ? 1260 : 1100, SMALL() ? 700 : 640, () => { state.panel = null; state.movePick = null; state.jobPick = null; });
++  if (SMALL()) drawCrewPhone(t, vb, P); else {
+   // a tab per site: its people, its limit, a red dot when a job is missing
+   const tw = Math.min(210, (P.w - 48) / state.buildings.length - 8);
+   state.buildings.forEach((b, i) => {
+@@ -3481,6 +3546,8 @@ function drawCrew(t) { // the crew, site by site: tabs for every site, a job for
+     { const m = cw.job === 'mach' ? allMachines().find(x2 => x2.id === cw.m) : null; scrollText(cw.job === 'mach' ? (m ? mName(m.type, mkOf(m)) : 'aspetta una macchina') : cw.job === 'mag' ? 'porta barre e pezzi' : cw.job === 'it' ? 'tiene lontani i BUG' : cw.job === 'tech' ? `installa da solo (${Math.round(techChanceAt(vb) * 100)}%)` : 'scegli un lavoro', x + 308 + (right - 308) / 2, y + 28, right - 308 - 10, 12, m ? '#9ce8b4' : '#cfd6dd'); }
+     if (others.length) button('Sposta ▸', x + 406, y + 8, 100, 40, () => { state.movePick = cw.id; sfx.click(); }, { color: '#e6e1d3', size: 13, name: 'move' + cw.id });
+   });
++  }
++  const others = state.buildings.filter(b => b !== vb);
+   // the job picker: four big choices, and for an operator the machine to sit at
+   const jp = state.crew.find(c => c.id === state.jobPick);
+   if (jp && crewB(jp) === vb) {
+@@ -5943,7 +6010,24 @@ function officeDecor(O, t) { // around the desks: carpet tiles, plants, a water
+   return out;
+ }
+ const CLERK_PALS = [{ Y: '#6b4527', y: '#4a2f1d', B: '#e8eef4', b: '#9fb0c4', O: '#2f7fb0' }, { Y: '#e8c070', y: '#b89040', B: '#c0392b', b: '#8a2a20', O: '#ffffff' }, { Y: '#2b2b2b', y: '#1b1b1b', B: '#7ed08a', b: '#4a8a5a', O: '#ffffff' }];
++function drawStatusStripPhone(needs) { // phone: a row of three big chips, a finger below the clock row
++  const PT = PTCH(), h = PT - 6, y = 2 + PT, x = 262, T = HT(), T1 = PTXT(11), T2 = PTXT(9);
++  if (!F) { rrect(x, y, 300, h, 10, T.panel, T.edge, 2); scrollText(`Squadra ${state.crew.length}`, x + 150, y + h / 2, 240, T1, '#ffe8d0'); btn(x, y, 300, h, () => { sfx.click(); openPanel('crew'); }, 'crewChip'); return; }
++  const miss = needs.length > 0, wh = whOf(F), cap = whCap(F), tot = whTotal(F), low = tot < cap * tune.autoBelow, ord = onOrder(F), used = powerUsed(F), pcap = powerCap(F), hot = Math.min(1, used / Math.max(1, pcap)) > 0.9;
++  const seg = [200, 220, 200], sx = [x, x + 200, x + 420], w = 620;
++  rrect(x, y, w, h, 10, T.panel, miss || low || hot ? '#ff8a7a' : T.edge, 2);
++  ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(sx[1], y + 8, 2, h - 16); ctx.fillRect(sx[2], y + 8, 2, h - 16);
++  scrollText(miss ? 'Manca un lavoro' : `Squadra ${crewOf(F).length}/${staffCap(F)}`, sx[0] + seg[0] / 2, y + h / 2, seg[0] - 24, T1, miss ? '#ffb3a8' : '#ffe8d0');
++  btn(sx[0], y, seg[0], h, () => { sfx.click(); openPanel('crew'); }, 'crewChip');
++  scrollText(ord ? `Barre ${fmt(tot)} +${fmt(ord)}` : `Barre ${fmt(tot)}/${fmt(cap)}`, sx[1] + seg[1] / 2, y + h * 0.4, seg[1] - 24, T1, low ? '#ffb3a8' : '#e6e1d3');
++  rrect(sx[1] + 20, y + h - 20, seg[1] - 40, 9, 4, '#1b2229'); rrect(sx[1] + 20, y + h - 20, Math.max(0, (seg[1] - 40) * tot / Math.max(1, cap)), 9, 4, low ? '#ff8a7a' : '#a7b0b8');
++  btn(sx[1], y, seg[1], h, () => { sfx.click(); openPanel('office'); }, 'stockChip');
++  scrollText(`${used}/${pcap} kW`, sx[2] + seg[2] / 2 + 12, y + h / 2, seg[2] - 60, T1, hot ? '#ffb3a8' : '#ffe8b0');
++  ctx.save(); ctx.translate(sx[2] + 28, y + h / 2 - 16); ctx.scale(1.4, 1.4); poly([[0, 0], [-6, 11], [-1, 11], [-4, 22], [5, 8], [0, 8], [3, 0]], '#f2c230', '#2b2410', 1); ctx.restore();
++  btn(sx[2], y, seg[2], h, () => { sfx.click(); openPanel('power'); }, 'powerChip');
++}
+ function drawStatusStrip(needs) { // under the clock, one strip for this site: crew, bars on the shelves, power; each part opens what it is about
++  if (SMALL()) return drawStatusStripPhone(needs);
+   const x = 262, y = 58, w = 544, h = 32, T = HT();
+   if (!F) { rrect(x, y, 270, h, 10, T.panel, T.edge, 2); if (!personIcon('mach', 0, x + 20, y + 30, 28)) sprite('walk0', x + 20, y + 27, 1.4, false, OP_PAL); text(`Squadra ${state.crew.length}`, x + 150, y + 16, 15, '#ffe8d0'); btn(x, y, 270, h, () => { sfx.click(); openPanel('crew'); }, 'crewChip'); return; }
+   const miss = needs.length > 0, wh = whOf(F), cap = whCap(F), tot = whTotal(F), low = tot < cap * tune.autoBelow, ord = onOrder(F);
+@@ -6145,7 +6229,64 @@ function drawStorePanel(t) { // tapping the warehouse: what is set aside, what t
+   });
+   if (pages > 1) { button('<', P.x + 26, P.y + P.h - 54, 60, 38, () => { state.storePage = (state.storePage + pages - 1) % pages; sfx.click(); }, { size: 18, name: 'stPrev' }); text(`Pagina ${state.storePage + 1} di ${pages}`, P.x + P.w / 2, P.y + P.h - 35, 14, '#e6e1d3'); button('>', P.x + P.w - 86, P.y + P.h - 54, 60, 38, () => { state.storePage = (state.storePage + 1) % pages; sfx.click(); }, { size: 18, name: 'stNext' }); }
+ }
+-function drawOfficePanel(t) { // the office PCs: stock by material, then buy: pick a material, a supplier (prices change every week) and how many bars
++function drawOfficePhone(t) { // phone: big tabs, the materials a few rows to a page (two arrows), every control at least a finger wide
++  const b = whSiteOf(); if (!b) { state.panel = null; return; }
++  const tab = state.officeTab || 'buy', J = jobsOf(), many = state.buildings.length > 1, PT = PTCH(), T1 = PTXT(), T2 = PTXT(10), bh = PT - 8;
++  const P = panelFrame(tab === 'jobs' ? 'Ufficio · Commesse' : `Ufficio · Acquisti${many ? ' · ' + b.name : ''}`, 1260, 700, () => { state.panel = null; });
++  const x0 = P.x + 16, w0 = P.w - 32; let y = P.y + 70;
++  [['buy', 'Acquisti'], ['jobs', (n => `Commesse${n ? ' · ' + n : ''}`)(J.offers.filter(o => !o.locked).length)], ['ledger', 'Bilancio']].forEach(([id, lab], i) => {
++    const x = x0 + i * 218, on = tab === id;
++    rrect(x, y, 210, bh, 9, on ? '#f2c230' : 'rgba(255,255,255,0.08)', on ? '#7a5a10' : '#3a4148', on ? 2.5 : 1.5); scrollText(lab, x + 105, y + bh / 2, 190, T1, on ? '#2b2410' : '#fff');
++    if (id === 'jobs' && J.offers.length && !J.seen) { rrect(x + 182, y - 6, 28, 26, 13, '#d8433a', '#fff', 1.5); text('!', x + 196, y + 7, 16, '#fff'); }
++    btn(x, y, 210, PT, () => { if (id === 'ledger') { openPanel('ledger'); sfx.click(); return; } state.officeTab = id; if (id === 'jobs') J.seen = true; sfx.click(); }, 'otab_' + id);
++  });
++  if (tab === 'jobs') { J.seen = true; return drawJobs(P, t); }
++  button('Pezzi finiti ▸ Magazzino', x0 + w0 - 380, y, 380, bh, () => { state.panel = 'store'; sfx.click(); }, { color: '#7ef0a0', size: T1, name: 'toStore' });
++  y += PT;
++  if (many) {
++    const n = state.buildings.length, tw = Math.min(230, (w0 - 8 * n) / n), cur = whSiteOf();
++    state.buildings.forEach((bb, i) => { const bx = x0 + i * (tw + 8), on = bb === cur; rrect(bx, y, tw, bh, 8, on ? '#5bc7ff' : 'rgba(255,255,255,0.08)', on ? '#fff' : '#3a4148', on ? 2 : 1.2); scrollText(bb.name, bx + tw / 2, y + bh / 2, tw - 14, PTXT(11), on ? '#14283c' : '#fff'); btn(bx, y, tw + 8, PT, () => { state.whSite = bb.id; state.storePage = 0; state.cartPage = 0; sfx.click(); }, 'whSite' + i); });
++    y += PT;
++  }
++  const C = state.cart = state.cart && state.cart.b === b.id ? state.cart : { b: b.id, n: {} }, wh = whOf(b);
++  const cap = whCap(b), tot = whTotal(b), ord = onOrder(b), room = Math.max(0, cap - tot - ord), step = cartStep(b), kinds = cartKinds(b);
++  const sum = () => Object.values(C.n).reduce((a, n) => a + n, 0), chosen = () => Object.keys(C.n).filter(k => C.n[k] > 0), autos = autoMatsOf(b);
++  scrollText(`Magazzino ${tot}/${cap}${ord ? ` · ${ord} in arrivo` : ''}${sum() ? ` · +${sum()} da ordinare` : ''} · settimana ${weekNum() + 1}: prezzi tra ${daysTxt(7 - (dayNum() % 7))} · fino a ${kinds} ${kinds === 1 ? 'materiale' : 'materiali'} per ordine`, x0 + w0 / 2, y + 16, w0, PTXT(10), '#ffe08a');
++  y += 36;
++  const footY = P.y + P.h - PT - 6, per = Math.max(1, Math.floor((footY - y) / PT)), pages = Math.ceil(MATS.length / per); state.cartPage = Math.max(0, Math.min(state.cartPage || 0, pages - 1));
++  let cost = 0; MATS.forEach(m => { cost += Math.ceil((C.n[m.id] || 0) * supPrice(supOf(m.id), m.id)); });
++  MATS.forEach((m, i) => {
++    if (Math.floor(i / per) !== state.cartPage) return;
++    const yy = y + (i % per) * PT, open = matOpen(m), si = supOf(m.id), pr = supPrice(si, m.id), n = C.n[m.id] || 0, have = wh.stock[m.id] || 0, on = !!autos[m.id];
++    rrect(x0, yy, w0, bh, 10, n ? 'rgba(91,199,255,0.16)' : HT().card, n ? '#5bc7ff' : 'rgba(255,255,255,0.1)', n ? 2 : 1);
++    rrect(x0 + 10, yy + bh / 2 - 12, 34, 24, 3, open ? m.col : '#3a3a3a', '#1b1b1b', 1.5);
++    scrollText(m.name, x0 + 54, yy + bh * 0.32, 150, T1, open ? '#fff' : '#7d8790', 'left');
++    if (!open) { scrollText(`si sblocca al livello ${m.lvl}`, x0 + 54, yy + bh * 0.72, 190, T2, '#ffb35b', 'left'); return; }
++    scrollText(`in magazzino ${have}`, x0 + 54, yy + bh * 0.72, 150, T2, have ? '#b9c4ce' : '#ff8a7a', 'left');
++    const sups = SUPPLIERS.map((s2, k) => k).filter(k => SUPPLIERS[k].mats.includes(m.id)).sort((a, c) => supPrice(a, m.id) - supPrice(c, m.id));
++    rrect(x0 + 216, yy + 4, 330, bh - 8, 8, 'rgba(0,0,0,0.2)', 'rgba(255,255,255,0.12)', 1);
++    scrollText(`${SUPPLIERS[si].name}${si === sups[0] ? ' · più conveniente' : ''}  ▸`, x0 + 226, yy + bh * 0.32, 310, PTXT(10), si === sups[0] ? '#9ce8b4' : '#ffe08a', 'left');
++    scrollText(`${pr.toFixed(2).replace('.', ',')} a barra · arriva in ${hoursTxt(supHours(si))}`, x0 + 226, yy + bh * 0.72, 310, PTXT(9), '#cfd6dd', 'left');
++    btn(x0 + 216, yy, 330, bh, () => { state.supMat = m.id; sfx.click(); }, 'sup_' + m.id);
++    const full = !n && chosen().length >= kinds, left = room - sum(), lim = () => toast(`In ${b.name} un ordine può avere al massimo ${kinds} ${kinds === 1 ? 'materiale' : 'materiali'}`, '#ffb35b');
++    let cx = x0 + w0 - 8 - (76 + 56 + 76 + 130 + 170 + 4 * 8) + 8;
++    button('−', cx, yy, 76, bh, () => { C.n[m.id] = Math.max(0, n - step); if (!C.n[m.id]) delete C.n[m.id]; sfx.click(); }, { enabled: n > 0, size: 36, name: 'cm_' + m.id }); cx += 84;
++    text(String(n), cx + 20, yy + bh / 2, T1 + 4, n ? '#fff' : '#7d8790'); cx += 48;
++    button('+', cx, yy, 76, bh, () => { if (left <= 0) return; if (full) return lim(); C.n[m.id] = n + Math.min(step, left); sfx.click(); }, { enabled: left > 0 && !full, size: 36, name: 'cp_' + m.id }); cx += 84;
++    button('Riempi', cx, yy, 130, bh, () => { if (left <= 0) return; if (full) return lim(); C.n[m.id] = n + left; sfx.click(); }, { enabled: left > 0 && !full, size: PTXT(11), name: 'cf_' + m.id }); cx += 138;
++    button(on ? 'Auto: SÌ' : 'Auto: NO', cx, yy, 170, bh, () => { wh.autoMats = { ...autos, [m.id]: !on }; if (!wh.autoMats[m.id]) delete wh.autoMats[m.id]; sfx.click(); autoOrder(b); save(); }, { color: on ? '#7ef0a0' : '#e6e1d3', size: PTXT(11), name: 'auto_' + m.id });
++  });
++  const s = sum(), ch = chosen();
++  if (pages > 1) { button('<', x0, footY, 90, bh, () => { state.cartPage = (state.cartPage + pages - 1) % pages; sfx.click(); }, { size: 36, name: 'cartPrev' }); text(`${state.cartPage + 1}/${pages}`, x0 + 150, footY + bh / 2, T1, '#e6e1d3'); button('>', x0 + 210, footY, 90, bh, () => { state.cartPage = (state.cartPage + 1) % pages; sfx.click(); }, { size: 36, name: 'cartNext' }); }
++  if (s) button('Svuota', x0 + w0 - 340 - 8 - 190, footY, 190, bh, () => { C.n = {}; sfx.click(); }, { color: '#9aa4ad', size: T1, name: 'cartClear' });
++  button(s ? `Ordina · ${fmt(cost)}` : room ? 'Scegli quanto ordinare' : 'Magazzino pieno', x0 + w0 - 340, footY, 340, bh, () => {
++    let got = 0; for (const k of ch) { const before = whOf(b).orders.length; orderBars(b, C.n[k], true, k, supOf(k)); if (whOf(b).orders.length > before) got++; }
++    C.n = {}; sfx.click(); toast(got ? `Ordinati ${got} ${got === 1 ? 'materiale' : 'materiali'}: ${got === 1 ? 'arriva un camion' : 'arrivano ' + got + ' camion'}` : whCap(b) - whTotal(b) - onOrder(b) <= 0 ? 'Magazzino pieno, contando gli ordini già in arrivo' : 'Monete insufficienti', got ? '#7ef0a0' : '#ffb35b'); save();
++  }, { enabled: s > 0 && state.coins >= cost, color: '#7ef0a0', size: T1 + 2, name: 'cartGo' });
++  if (state.supMat && matOpen(matOf(state.supMat))) drawSupMenu(P, state.supMat);
++}
++function drawOfficePanel(t) {
++  if (SMALL()) return drawOfficePhone(t); // the office PCs: stock by material, then buy: pick a material, a supplier (prices change every week) and how many bars
+   const b = whSiteOf(); if (!b) { state.panel = null; return; }
+   const tab = state.officeTab || 'buy', J = jobsOf(), many = state.buildings.length > 1;
+   const P = panelFrame(tab === 'jobs' ? 'Ufficio · Commesse' : `Ufficio · Acquisti${many ? ' · ' + b.name : ''}`, 1100, many && tab !== 'jobs' ? 640 : 600, () => { state.panel = null; }), wh = whOf(b), cap = whCap(b), tot = whTotal(b), ord = onOrder(b);
+@@ -6267,7 +6408,37 @@ function endShift() {
+ }
+ // ---- Calendar: pick a day and the factory runs on its own until that morning; machines break more often meanwhile
+ const dateOf = d => { const m = Math.floor(d / 30); return { day: (d % 30) + 1, month: MONTHS[(m + 2) % 12], year: Math.floor(m / 12) + 1 }; };
++function drawCalendarPhone(t) { // phone: a 6 x 5 grid of big days on the left, the rules and the Simula button on the right
++  const today = dayNum(), m0 = Math.floor(today / 30), mo = m0 + (state.calMonth || 0), last = skipReady() ? today + tune.skipMaxDays : today, ready = skipReady(), PT = PTCH(), T1 = PTXT(), T2 = PTXT(10);
++  const P = panelFrame('Calendario', 1260, 700, () => { state.panel = null; }), D = dateOf(mo * 30);
++  const gx = P.x + 16, gy = P.y + 150, cw = 6 * 0 + PT * 1.3 - 8, ch = PT - 8, cp = PT * 1.3;
++  if (mo > m0) button('<', P.x + 16, P.y + 70, cp - 8, ch, () => { state.calMonth--; sfx.click(); }, { size: 36, name: 'calPrev' });
++  if ((mo + 1) * 30 <= last) button('>', P.x + 16 + cp * 5, P.y + 70, cp - 8, ch, () => { state.calMonth++; sfx.click(); }, { size: 36, name: 'calNext' });
++  text(`${D.month} · Anno ${D.year}`, gx + cp * 3 - 4, P.y + 70 + ch / 2, PTXT(14), '#fff');
++  const siteDay = TIER() < 4 && siteProgress() < 1 ? today + siteDaysLeft() : -1;
++  for (let i = 0; i < 30; i++) {
++    const d = mo * 30 + i, x = gx + (i % 6) * cp, y = gy + Math.floor(i / 6) * PT;
++    const past = d < today, isToday = d === today, ok = d > today && d <= last, sel = state.calPick === d;
++    rrect(x, y, cw, ch, 10, sel ? '#5bc7ff' : isToday ? '#f2c230' : ok ? HT().card : 'rgba(0,0,0,0.3)', sel ? '#fff' : isToday ? '#7a5a10' : ok ? '#59626b' : '#2e3338', sel ? 3 : 1.5);
++    text(String(i + 1), x + cw / 2, y + ch / 2 - (isToday || d === siteDay ? 12 : 0), T1, sel || isToday ? '#1b1b1b' : ok ? '#fff' : '#5a6068');
++    if (isToday) text('oggi', x + cw / 2, y + ch / 2 + 18, T2, '#2b2410');
++    else if (d === siteDay) text('nuova sede', x + cw / 2, y + ch / 2 + 18, T2, sel ? '#14283c' : '#5bc7ff');
++    if (past) { ctx.strokeStyle = 'rgba(255,255,255,0.12)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x + 10, y + ch - 10); ctx.lineTo(x + cw - 10, y + 10); ctx.stroke(); }
++    if (ok) btn(x, y, cw + 8, PT, () => { state.calPick = d; sfx.click(); }, 'calDay' + i);
++  }
++  const rx = P.x + 16 + cp * 6 + 14, rw = P.x + P.w - 16 - rx, rd = skipReadyDay(), Dn = dateOf(rd);
++  rrect(rx, P.y + 70, rw, 100, 10, ready ? 'rgba(126,240,160,0.15)' : 'rgba(216,67,58,0.18)', ready ? '#7ef0a0' : '#ff8a7a', 1.5);
++  scrollText(`Simula al massimo ${daysTxt(tune.skipMaxDays)}`, rx + rw / 2, P.y + 100, rw - 20, T1, '#fff');
++  scrollText(ready ? `1 volta ogni ${Math.round(tune.skipEveryDays / 30)} mesi · disponibile ora` : `di nuovo il ${Dn.day} ${Dn.month.slice(0, 3)} (tra ${daysTxt(rd - today)})`, rx + rw / 2, P.y + 142, rw - 20, T2, ready ? '#9ce8b4' : '#ffb3a8');
++  if (state.calPick != null) {
++    const n = state.calPick - today, Dp = dateOf(state.calPick);
++    wrapText(`Fino al ${Dp.day} ${Dp.month} alle 08:00 · ${daysTxt(n)} di lavoro`, rx, P.y + 214, rw, T1, '#fff', T1 + 6, 'left');
++    wrapText(`Simulando i guasti sono più probabili del ${Math.round((tune.skipBreakMult - 1) * 100)}%: al primo guasto la simulazione si ferma e ti porta alla macchina`, rx, P.y + 300, rw, T2, '#ffb35b', T2 + 6, 'left');
++    button('Simula', rx, P.y + P.h - PT - 20, rw, PT - 8, () => startSkip(state.calPick), { color: '#7ef0a0', size: PTXT(14), name: 'calGo' });
++  } else wrapText(ready ? `Scegli un giorno, fino a ${daysTxt(tune.skipMaxDays)} da oggi: la fabbrica lavora da sola fino a quella mattina` : `Simulazione già usata: la prossima tra ${daysTxt(skipReadyDay() - today)}`, rx, P.y + 214, rw, T1, ready ? '#cfd6dd' : '#ffb3a8', T1 + 6, 'left');
++}
+ function drawCalendar(t) {
++  if (SMALL()) return drawCalendarPhone(t);
+   const today = dayNum(), m0 = Math.floor(today / 30), mo = m0 + (state.calMonth || 0), last = skipReady() ? today + tune.skipMaxDays : today, ready = skipReady();
+   const P = panelFrame('Calendario', 820, 600, () => { state.panel = null; });
+   const D = dateOf(mo * 30);
+@@ -6367,7 +6538,31 @@ function replaceMachine(m) {
+   state.coins -= cost; m.age = 0; m.broken = null; sfx.ding(); state.panel = null;
+   toast(mSay(m.type, mkOf(m), `{name} sostituit{a} con {un} nuov{a}: -${fmt(cost)} monete`), '#7ef0a0'); save();
+ }
++function drawClockPhone(t) { // phone: one row of big buttons (date, stop, three speeds), each a finger apart
++  const PT = PTCH(), h = PT - 6, y = 2, x = 262, cw = 290, nk = nightK(), stop = !!state.timeStop, off = !onShift(), cy = y + h / 2, T1 = PTXT(), T2 = PTXT(10);
++  rrect(x, y, cw, h, 10, HT().panel, stop ? '#ff8a7a' : HT().edge, 2);
++  ctx.save(); ctx.translate(x + 28, cy); ctx.scale(1.5, 1.5);
++  if (nk < 0.5) { ctx.beginPath(); ctx.ellipse(0, 0, 7, 7, 0, 0, Math.PI * 2); ctx.fillStyle = '#ffd34a'; ctx.fill(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; line([Math.cos(a) * 9, Math.sin(a) * 9], [Math.cos(a) * 12, Math.sin(a) * 12], '#ffd34a', 1.5); } }
++  else { ctx.beginPath(); ctx.ellipse(0, 0, 8, 8, 0, 0, Math.PI * 2); ctx.fillStyle = '#e8e2c8'; ctx.fill(); ctx.beginPath(); ctx.ellipse(4, -3, 7, 7, 0, 0, Math.PI * 2); ctx.fillStyle = '#3a2416'; ctx.fill(); }
++  ctx.restore();
++  text(clockText(), x + 100, cy, T1 + 2, off ? '#9fb3d6' : '#ffe8b0');
++  scrollText(stop ? 'Tempo fermo' : off ? 'Fuori turno · macchine ferme' : dateText(), x + 218, cy, 130, T2 + 2, stop ? '#ffb3a8' : off ? '#9fb3d6' : '#ffe8b0');
++  btn(x, y, cw + 6, h, () => { sfx.click(); openPanel('calendar'); state.calMonth = 0; state.calPick = null; }, 'calendar');
++  const px = x + cw + 6, pw = PT - 6;
++  rrect(px, y, pw, h, 8, stop ? '#ff8a7a' : HT().panel, stop ? '#7a2a20' : HT().edge, 2);
++  if (stop) poly([[px + pw / 2 - 9, cy - 13], [px + pw / 2 + 11, cy], [px + pw / 2 - 9, cy + 13]], '#2b2410');
++  else { rrect(px + pw / 2 - 12, cy - 13, 8, 26, 1, '#ffe8b0'); rrect(px + pw / 2 + 4, cy - 13, 8, 26, 1, '#ffe8b0'); }
++  btn(px, y, pw + 6, h, toggleTime, 'timeStop');
++  speeds().forEach((sp, i) => {
++    const bx = px + PT + i * PT, on = !stop && state.speed === sp;
++    rrect(bx, y, pw, h, 8, on ? HT().accent : HT().panel, on ? '#7a5a10' : HT().edge, 2);
++    for (let k = 0; k <= i; k++) poly([[bx + pw / 2 - 12 + k * 8 - i * 4, cy - 22], [bx + pw / 2 - 4 + k * 8 - i * 4, cy - 14], [bx + pw / 2 - 12 + k * 8 - i * 4, cy - 6]], on ? '#2b2410' : '#ffe8b0');
++    text(`x${sp}`, bx + pw / 2, cy + 14, T1, on ? '#2b2410' : '#ffe8b0');
++    btn(bx, y, pw + 6, h, () => { state.speed = sp; state.timeStop = false; sfx.click(); if (sp > 1 && !state.toldFast) { state.toldFast = true; toast('Tempo veloce: durante il turno le macchine si guastano più spesso!', '#ffb35b'); } }, 'speed' + i);
++  });
++}
+ function drawClock(t) { // the time and date, a sun or moon, the stop button and the three speeds
++  if (SMALL()) return drawClockPhone(t);
+   const x = 262, y = 12, nk = nightK(), stop = !!state.timeStop, off = !onShift();
+   rrect(x, y, 300, 40, 10, HT().panel, stop ? '#ff8a7a' : HT().edge, 2);
+   const cy = y + 20;

@@ -1,0 +1,362 @@
+diff --git a/prototypes/fabbrica-cnc/config.js b/prototypes/fabbrica-cnc/config.js
+index 14b52bd..dc1b1eb 100644
+--- a/prototypes/fabbrica-cnc/config.js
++++ b/prototypes/fabbrica-cnc/config.js
+@@ -198,6 +198,15 @@ window.CONFIG = {
+   shed4Lvl: { value: 34, min: 1, max: 60, step: 1 },
+   shed4Cost: { value: 18000, min: 0, max: 90000, step: 100 },
+ 
++  // ---- Prestazioni ----
++  layoutSliceMs: { value: 6, min: 1, max: 30, step: 1 },      // ms per frame che il gioco dedica a preparare la città (a pezzi, così nessun fotogramma si blocca)
++  layoutGateMs: { value: 30, min: 5, max: 100, step: 5 },     // idem mentre il gioco aspetta la città (schermata di caricamento)
++  fpsPlay: { value: 60, min: 15, max: 120, step: 5 },         // fotogrammi al secondo nel gioco normale
++  fpsMenu: { value: 30, min: 10, max: 120, step: 5 },         // tetto nel titolo, nella pausa e con un pannello aperto (risparmia batteria)
++  fpsCityIdle: { value: 30, min: 10, max: 120, step: 5 },     // tetto nella vista città quando non tocchi nulla
++  fpsIdleSec: { value: 1.5, min: 0.2, max: 10, step: 0.1 },   // secondi senza tocchi prima del tetto della città
++  fpsWakeSec: { value: 0.4, min: 0, max: 2, step: 0.1 },      // dopo un tocco o un tasto il gioco torna a pieno ritmo per questi secondi
++
+   // ---- Video intro ----
+   introLength: { value: 14, min: 4, max: 40, step: 0.5 },     // s del sorvolo sulla città fino alla fabbrica
+   moveLength: { value: 9, min: 3, max: 30, step: 0.5 },       // s del volo dalla vecchia sede alla nuova nel trasloco
+diff --git a/prototypes/fabbrica-cnc/index.html b/prototypes/fabbrica-cnc/index.html
+index 7570ca3..7f4630f 100644
+--- a/prototypes/fabbrica-cnc/index.html
++++ b/prototypes/fabbrica-cnc/index.html
+@@ -375,9 +375,9 @@ let ui = { buttons: [], named: {} };
+ let confirmNew = 0;
+ const MAIN_KEY = 'fabbricaCNC_v9', TEST_KEY = 'fabbricaCNC_v9_prova'; let SAVE_KEY = MAIN_KEY; // the trial game keeps its own save
+ 
+-function reset() {
++function reset(world) { // world: the seed to keep (a loaded save's, or the one the title already started working out); none draws a new one
+   seed = Number(params.get('seed')) || CONFIG.seed;
+-  const ws = Number(params.get('world')) || (Math.floor(Date.now() % 900000) + 1); // the world seed is drawn once per new game and saved
++  const ws = Number(params.get('world')) || (world !== undefined ? world : Math.floor(Date.now() % 900000) + 1); // the world seed is drawn once per new game and saved
+   state = { worldSeed: ws,
+     t: 0, score: 0, gained: '',
+     coins: tune.startCoins, xp: 0, level: 1, sold: 0, earned: 0,
+@@ -579,7 +579,7 @@ function loadFrom(raw) { // builds the game from one saved text; false (the game
+   while (d.v < SAVE_VERSION && SAVE_MIGRATIONS[d.v]) { const from = d.v; d = SAVE_MIGRATIONS[from](d); d.v = from + 1; }
+   if (d.v !== SAVE_VERSION) return false; // older with no migration, or written by a newer app than this one
+   d = cleanSave(d); if (!d) return false;
+-  reset(); state.buildings = [];
++  reset(d.worldSeed || 0); state.buildings = [];
+   Object.assign(state, { coins: d.coins, xp: d.xp, level: d.level, sold: d.sold, earned: d.earned || 0, tools: d.tools, crew: d.crew || [], found: d.found, t: d.t || 0, siteStart: d.siteStart || 0, goal: d.goal, nextId: d.nextId, entered: !!d.entered, welcome: 0 });
+   state.worldSeed = d.worldSeed || 0; setWorld(state.worldSeed); // the same world as when it was saved
+   state.guideHidden = !!d.guideHidden; state.jobs = d.jobs || null; state.jobsDone = d.jobsDone || 0; state.hired = d.hired || 0; state.skipLast = d.skipLast ?? null; state.ledger = d.ledger || null; if (state.ledger) state.ledger.last = state.coins; state.seenRec = d.seenRec || []; state.howSeen = d.howSeen || [];
+@@ -4177,8 +4177,20 @@ function exitBuilding() {
+ }
+ let WSEED = 0; // the world of this game: 0 keeps the classic town (older saves)
+ const hash = (c, r) => { let h = Math.imul(c * 374761393 + r * 668265263 + WSEED * 2654435761, 1274126177); h ^= h >>> 13; return (h >>> 0) % 1000; };
+-let PREP_T = 0;
+-function setWorld(seed) { WSEED = seed | 0; TOWN_L = null; COUNTRY = null; BRIDGES = null; bgKey = ''; if (state) for (const b of state.buildings || []) b._sur = null; clearTimeout(PREP_T); PREP_T = setTimeout(() => { townLayout(); countryLayout(); }, 400); } // the town is worked out shortly after, not on the first step into it
++let LAY = null; // the world layout being worked out, a slice at a time
++function* layoutAll() { yield* townGen(); yield* countryGen(); }
++function layoutPump(ms, until) { // runs the layout for about ms milliseconds; true when it is all done (or `until()` holds)
++  if (!LAY) return true; const t0 = performance.now();
++  try { for (;;) { if (until && until()) return true; const r = LAY.next(); if (r.done) { LAY = null; return true; } if (performance.now() - t0 > ms) return false; } } catch (e) { LAY = null; throw e; }
++}
++function layoutNeed(until) { if (until()) return; if (!LAY) LAY = layoutAll(); layoutPump(Infinity, until); } // something needs the layout now: finish it in one go (the same result as in slices)
++const townLayout = () => { if (!TOWN_L) layoutNeed(() => TOWN_L); return TOWN_L; };
++const countryLayout = () => { if (!COUNTRY) layoutNeed(() => COUNTRY); return COUNTRY; };
++function worldReady() { if (TOWN_L && COUNTRY) return true; if (!LAY) LAY = layoutAll(); return false; }
++function setWorld(seed) { // the same seed keeps what is built or being built; a new one starts the layout, worked out a slice per frame (see tick)
++  seed = seed | 0; const same = seed === WSEED && (TOWN_L || LAY); WSEED = seed; BRIDGES = same ? BRIDGES : null; bgKey = ''; if (state) for (const b of state.buildings || []) b._sur = null;
++  if (!same) { TOWN_L = null; COUNTRY = null; LAY = layoutAll(); }
++}
+ const jitter = (pts, k, amp) => WSEED ? pts.map((p, i) => i === 0 || i === pts.length - 1 || typeof STREETS !== 'undefined' && STREETS.some(t => [t[0], t[t.length - 1]].some(e => e[0] === p[0] && e[1] === p[1])) ? p : [p[0] + ((hash(i * 7 + k, 11) / 999) - 0.5) * 2 * amp, p[1] + ((hash(i * 13 + k, 29) / 999) - 0.5) * 2 * amp]) : pts; // streets and river bend differently in every game
+ function drawTree(c, r) { // a rounded canopy of shaded clumps over a trunk
+   const p = iso(c, r, 0), h = hash(Math.round(c * 10), Math.round(r * 10)), sc = 0.85 + (h % 30) / 100;
+@@ -4659,12 +4671,18 @@ function countryRoadPts() { // every point of the dirt roads that carry the town
+     const n = roadLen(a, dx / L, dy / L); for (let k = 0; k < n; k += 0.5) out.push([a[0] + dx / L * k, a[1] + dy / L * k]); }
+   return out;
+ }
+-function countryLayout() {
++function* countryGen() {
++  yield;
+   if (COUNTRY) return COUNTRY;
++  yield;
+   const inTown = (c, r, w, h) => c + w > -1 && c < TOWN.c + 1 && r + h > -1 && r < TOWN.r + 1;
++  yield;
+   const fields = [], farms = [], woods = [], hamlets = [], roads = [];
++  yield;
+   const crops = ['#d8c070', '#cdb460', '#7ab84a', '#8cc45a', '#9a7a52', '#8a6a44', '#e8c84a', '#a890c8'];
++  yield;
+   const forestPts = []; // dense woods in whole blocks of the country, drawn with the ground (hundreds of trees cost nothing a frame)
++  yield;
+   for (let gc = -CX; gc < TOWN.c + CX; gc += 6) for (let gr = -CX; gr < TOWN.r + CX; gr += 5) {
+     const h = hash(gc + 100, gr + 100), c = gc, r = gr, w = 5, hh = 4; // a patchwork like real farmland: fields side by side on a grid, a one-cell lane of hedge and verge between them
+     if (inTown(c, r, w, hh) || blocks({ c, r, w, h: hh }, RESERVED()) || blocks({ c, r, w, h: hh }, [{ c: TOWN.c - 2, r: RAIL_R - 1.5, w: OUT + 14, h: 3 }, { c: RAIL_E() - 4, r: RAIL_R - 3, w: 20, h: 6 }])) continue;
+@@ -4676,40 +4694,60 @@ function countryLayout() {
+     else fields.push({ c, r, w, h: hh, col: '#6aad3d', rows: 2 }); // pasture
+   }
+   // country roads carrying the town's streets on to the edge of the world
++  yield;
+   for (const s of STREETS.map((s0, i) => jitter(s0, i * 31 + 1, 0.35))) {
+     for (const end of [[s[0], s[1]], [s[s.length - 1], s[s.length - 2]]]) {
+       const [a, b] = end, dx = a[0] - b[0], dy = a[1] - b[1], L = Math.hypot(dx, dy) || 1;
+       if (!leadsOut(a, dx, dy)) continue;
+-      roads.push({ from: a, dir: [dx / L, dy / L], len: roadLen(a, dx / L, dy / L) }); // (countryRoadPts() works out the same roads for the town, so nothing is built on them)
+-      for (let k = 4; k < Math.min(CX - 2, roadLen(a, dx / L, dy / L) - 1); k += 3) { /* hamlets along the road, never past its end */ const hk = hash(Math.round(a[0] * 3 + k), Math.round(a[1] * 3)), hc = a[0] + dx / L * k + (hk % 2 ? 0.9 : -2.9), hr = a[1] + dy / L * k + ((hk >> 2) % 2 ? 0.9 : -2.9); if (hk % 3 && !blocks({ c: hc, r: hr, w: 2, h: 2 }, RESERVED())) hamlets.push({ c: a[0] + dx / L * k + (hk % 2 ? 0.9 : -2.9), r: a[1] + dy / L * k + ((hk >> 2) % 2 ? 0.9 : -2.9), k: hk }); }
++      const rl = roadLen(a, dx / L, dy / L); yield; roads.push({ from: a, dir: [dx / L, dy / L], len: rl }); // (countryRoadPts() works out the same roads for the town, so nothing is built on them)
++      for (let k = 4; k < Math.min(CX - 2, rl - 1); k += 3) { /* hamlets along the road, never past its end */ const hk = hash(Math.round(a[0] * 3 + k), Math.round(a[1] * 3)), hc = a[0] + dx / L * k + (hk % 2 ? 0.9 : -2.9), hr = a[1] + dy / L * k + ((hk >> 2) % 2 ? 0.9 : -2.9); if (hk % 3 && !blocks({ c: hc, r: hr, w: 2, h: 2 }, RESERVED())) hamlets.push({ c: a[0] + dx / L * k + (hk % 2 ? 0.9 : -2.9), r: a[1] + dy / L * k + ((hk >> 2) % 2 ? 0.9 : -2.9), k: hk }); }
+     }
+   }
++  yield;
+   { // ring roads round the town, well out in the country: the streets carry on into a network, with houses along it
+     const rings = []; for (const rr of [-52, -32, -14, 52, 66, 84]) rings.push({ from: [-CX - 10, rr], dir: [1, 0], len: TOWN.c + 2 * CX + 20 }); for (const cc of [-52, -32, -19, 80, 100]) rings.push({ from: [cc, -CX - 10], dir: [0, 1], len: TOWN.r + 2 * CX + 20 });
+     for (const rg of rings) { roads.push(rg); for (let k = 3; k < rg.len - 3; k += 4) { const hk = hash(Math.round(rg.from[0] * 3 + rg.from[1] * 5 + k), 17); if (hk % 3 === 0) continue; const side = hk % 2 ? 1.0 : -3.0, hc = rg.from[0] + rg.dir[0] * k + (rg.dir[0] ? 0 : side), hr = rg.from[1] + rg.dir[1] * k + (rg.dir[1] ? 0 : side); if (hc > -CX && hc < TOWN.c + CX - 2 && hr > -CX && hr < TOWN.r + CX - 2 && !blocks({ c: hc, r: hr, w: 2, h: 2 }, RESERVED())) hamlets.push({ c: hc, r: hr, k: hk }); } }
+   }
+   // nothing in the river or on a road: farms, hamlets, fields and woods that would stand in them are left out
++  yield;
+   const L = townLayout(), roadPts = [];
++  yield;
+   for (const rd of roads) for (let k = 0; k < (rd.len ?? CX + 2); k += 0.5) roadPts.push([rd.from[0] + rd.dir[0] * k, rd.from[1] + rd.dir[1] * k]);
++  yield;
+   const drivePts = L.drives.flatMap(d => d.pts.filter((q, i) => i % 2 === 0)); // nor on a driveway
++  yield;
+   const gridOf = pts => { const m = new Map(); for (const q of pts) { const k = (Math.floor(q[0] / 3) + 200) * 1024 + Math.floor(q[1] / 3) + 200; const l = m.get(k); if (l) l.push(q); else m.set(k, [q]); } return m; }, riverG = gridOf(L.river), roadG = gridOf(roadPts), driveG = gridOf(drivePts);
++  yield;
+   const nearAny = (m, x, d) => { const c0 = Math.floor((x.c - d) / 3) + 200, c1 = Math.floor((x.c + x.w + d) / 3) + 200, r0 = Math.floor((x.r - d) / 3) + 200, r1 = Math.floor((x.r + x.h + d) / 3) + 200; for (let a = c0; a <= c1; a++) for (let b = r0; b <= r1; b++) { const l = m.get(a * 1024 + b); if (l) for (const q of l) if (rectDist(q, x) < d) return true; } return false; }; // the points of a line kept in a grid: a rectangle asks only its own neighbourhood (the country has hundreds of rectangles and thousands of points)
++  yield;
+   let clear = x => !nearAny(riverG, x, RIVER_W + 0.4) && !nearAny(roadG, x, 0.8) && !nearAny(driveG, x, 0.6) && !(x.c + x.w > RAIL_W - 1 && x.r < RAIL_R + 1.2 && x.r + x.h > RAIL_R - 1.2); // nothing on the railway either
+-  const keep = (arr, rect) => { const ok = arr.filter(o => clear(rect(o))); arr.length = 0; arr.push(...ok); };
++  yield;
++  const keep = function* (arr, rect) { const ok = []; let n = 0; for (const o of arr) { if (clear(rect(o))) ok.push(o); if (++n % 16 === 0) yield; } arr.length = 0; arr.push(...ok); }; // (a slice every few items)
++  yield;
+   const park = L.sheds.filter(o => ['works', 'saw', 'gantry', 'lot'].includes(o.kind)), parkSt = L.streets.slice(STREETS.length - 3).flatMap(st => st.pts);
++  yield;
+   const inPark = x => park.some(o => x.c < o.c + o.w + 1 && x.c + x.w > o.c - 1 && x.r < o.r + o.h + 1 && x.r + x.h > o.r - 1) || parkSt.some(q => rectDist(q, x) < 1.3); // the industrial park's warehouses and streets
++  yield;
+   { const c0 = clear; clear = x => c0(x) && !inPark(x); }
+-  keep(fields, f => f); keep(farms, f => ({ c: f.c - 1, r: f.r, w: 5.6, h: 4.2 })); keep(hamlets, h => ({ c: h.c, r: h.r, w: 2, h: 2 }));
++  yield;
++  yield* keep(fields, f => f); yield* keep(farms, f => ({ c: f.c - 1, r: f.r, w: 5.6, h: 4.2 })); yield* keep(hamlets, h => ({ c: h.c, r: h.r, w: 2, h: 2 }));
+   /* the far bank of the river is land too: fields, farms, woods and houses stand there like anywhere else */
++  yield;
+   { // like solid things: farms first, then hamlets, then fields; each keeps a strip of verge from everything already there, the town's buildings included
+     const taken = L.houses.concat(L.sheds, L.big, RESERVED(), PARKS, GROWTH).map(o => ({ c: o.c, r: o.r, w: o.w, h: o.h }));
+     const free = (x, g) => !taken.some(o => x.c < o.c + o.w + g && x.c + x.w > o.c - g && x.r < o.r + o.h + g && x.r + x.h > o.r - g);
+-    const place = (arr, rect, g) => { const ok = arr.filter(o => { const x = rect(o); if (!free(x, g)) return false; taken.push(x); return true; }); arr.length = 0; arr.push(...ok); };
+-    place(farms, f => ({ c: f.c - 1, r: f.r, w: 5.6, h: 4.2 }), 0.5); place(hamlets, h => ({ c: h.c, r: h.r, w: 2, h: 2 }), 0.5); place(fields, f => f, 0.4);
+-  } keep(woods, ([c, r]) => ({ c: c - 0.3, r: r - 0.3, w: 0.6, h: 0.6 }));
++    const place = function* (arr, rect, g) { const ok = []; let n = 0; for (const o of arr) { const x = rect(o); if (free(x, g)) { taken.push(x); ok.push(o); } if (++n % 16 === 0) yield; } arr.length = 0; arr.push(...ok); };
++    yield* place(farms, f => ({ c: f.c - 1, r: f.r, w: 5.6, h: 4.2 }), 0.5); yield* place(hamlets, h => ({ c: h.c, r: h.r, w: 2, h: 2 }), 0.5); yield* place(fields, f => f, 0.4);
++  } yield* keep(woods, ([c, r]) => ({ c: c - 0.3, r: r - 0.3, w: 0.6, h: 0.6 }));
++  yield;
+   { const homes = farms.map(f => ({ c: f.c - 1, r: f.r, w: 5.6, h: 4.2 })).concat(hamlets.map(h => ({ c: h.c, r: h.r, w: 2, h: 2 }))); const ok = woods.filter(([x, y]) => !homes.concat(RESERVED()).some(o => x > o.c - 1.4 && x < o.c + o.w + 0.5 && y > o.r - 1.4 && y < o.r + o.h + 0.5)); woods.length = 0; woods.push(...ok); } // no wood growing through a farmhouse
++  yield;
+   for (let i = hamlets.length - 1; i >= 0; i--) { const a = hamlets[i]; if (hamlets.some((b, j) => j < i && Math.abs(a.c - b.c) < 2.6 && Math.abs(a.r - b.r) < 2.6) || farms.some(f => a.c > f.c - 3 && a.c < f.c + 5.6 && a.r > f.r - 3 && a.r < f.r + 4.2) || fields.some(f => a.c + 2 > f.c && a.c < f.c + f.w && a.r + 2 > f.r && a.r < f.r + f.h)) hamlets.splice(i, 1); } // houses never on top of each other, a farm or a field
+-  const forest = forestPts.filter(([c, r]) => clear({ c: c - 0.3, r: r - 0.3, w: 0.6, h: 0.6 }) && !fields.some(f => c > f.c - 0.3 && c < f.c + f.w + 0.3 && r > f.r - 0.3 && r < f.r + f.h + 0.3) && !farms.some(f => c > f.c - 2.2 && c < f.c + 5.2 && r > f.r - 1.6 && r < f.r + 4.6) && !hamlets.some(h => c > h.c - 1.4 && c < h.c + 3.4 && r > h.r - 1.4 && r < h.r + 3.4) && !L.houses.concat(L.sheds, L.big, RESERVED(), PARKS, GROWTH).some(o => c > o.c - 1 && c < o.c + o.w + 1 && r > o.r - 1 && r < o.r + o.h + 1)).sort((p, q) => p[0] + p[1] - q[0] - q[1]);
++  yield;
++  const forestKeep = [], forestSolid = L.houses.concat(L.sheds, L.big, RESERVED(), PARKS, GROWTH); // (in chunks, a slice at a time)
++  for (let n = 0; n < forestPts.length; n++) { const pt = forestPts[n], [c, r] = pt; if (clear({ c: c - 0.3, r: r - 0.3, w: 0.6, h: 0.6 }) && !fields.some(f => c > f.c - 0.3 && c < f.c + f.w + 0.3 && r > f.r - 0.3 && r < f.r + f.h + 0.3) && !farms.some(f => c > f.c - 2.2 && c < f.c + 5.2 && r > f.r - 1.6 && r < f.r + 4.6) && !hamlets.some(h => c > h.c - 1.4 && c < h.c + 3.4 && r > h.r - 1.4 && r < h.r + 3.4) && !forestSolid.some(o => c > o.c - 1 && c < o.c + o.w + 1 && r > o.r - 1 && r < o.r + o.h + 1)) forestKeep.push(pt); if (n % 120 === 119) yield; }
++  const forest = forestKeep.sort((p, q) => p[0] + p[1] - q[0] - q[1]);
++  yield;
+   const solids = L.houses.concat(L.sheds, L.big, RESERVED(), PARKS, GROWTH).map(o => ({ c: o.c, r: o.r, w: o.w, h: o.h })); // what a road must never run under (the stadium, the factories, houses)
+   COUNTRY = { fields, farms, woods, hamlets, roads, roadPts, forest, solids }; return COUNTRY;
+ }
+@@ -4809,7 +4847,7 @@ function keepClear(pts, rects, m) { // pushes a street or the river out of the f
+   for (let k = 0; k < 3; k++) out = push(out.map((p, i) => i === 0 || i === out.length - 1 ? p : [(out[i - 1][0] + p[0] * 2 + out[i + 1][0]) / 4, (out[i - 1][1] + p[1] * 2 + out[i + 1][1]) / 4]));
+   return push(dense(out));
+ }
+-function driveways(bld, solid, roadLines, river, railPts) { // a narrow road from each building that no street, lorry road or road out of town reaches, by the shortest way round everything else (fewest turns) to the nearest road or another driveway
++function* driveways(bld, solid, roadLines, river, railPts) { // a narrow road from each building that no street, lorry road or road out of town reaches, by the shortest way round everything else (fewest turns) to the nearest road or another driveway
+   const RW = tune.streetW * 0.75, reach = tune.driveReach, step = 0.5, gk = (c, r) => Math.floor(c) * 4096 + Math.floor(r), grid = new Map();
+   const addPt = (c, r, R) => { const k = gk(c, r); let l = grid.get(k); if (!l) grid.set(k, l = []); l.push([c, r, R]); };
+   for (const pts of roadLines) for (const [c, r] of pts) addPt(c, r, RW);
+@@ -4831,6 +4869,7 @@ function driveways(bld, solid, roadLines, river, railPts) { // a narrow road fro
+   const D = new Float32Array(N * 4), prev = new Int32Array(N * 4), seen = [], dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+   D.fill(1e9); prev.fill(-1);
+   for (const { o } of todo) {
++    yield; // (a slice per building)
+     if (gapOf(o) <= reach) continue; // a driveway made for a neighbour already passes by
+     const p0 = pad(o), box = { c: o.c - p0, r: o.r - p0, w: o.w + 2 * p0, h: o.h + 2 * p0 }, own = [];
+     { const m = p0 + 0.85; const i0 = Math.max(0, Math.floor((o.c - m - C0) / step) + 1), i1 = Math.min(nc - 1, Math.ceil((o.c + o.w + m - C0) / step) - 1), j0 = Math.max(0, Math.floor((o.r - m - R0) / step) + 1), j1 = Math.min(nr - 1, Math.ceil((o.r + o.h + m - R0) / step) - 1); for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const c = C0 + i * step, r = R0 + j * step; if (!(c > o.c - 0.1 && c < o.c + o.w + 0.1 && r > o.r - 0.1 && r < o.r + o.h + 0.1)) { own.push([i * nr + j, blocked[i * nr + j]]); blocked[i * nr + j] = 0; } } } // the ground round it is open to its own driveway, then closed again where water, the railway, the piazza or a neighbour and its yard are
+@@ -4860,14 +4899,20 @@ function extendRiver(R) { // the river flows on, straight, to the far end of the
+   for (let k = 0.25; k < CX + 34; k += 0.25) { const q = [e[0] + de[0] / le * k, Math.min(e[1] + de[1] / le * k, 47)]; east.push(q); if (q[0] > TOWN.c + CX + 12) break; }
+   return west.concat(R, east);
+ }
+-function townLayout() { // worked out once: what stands where
++function* townGen() { // worked out once: what stands where (a generator: layoutPump() runs it a slice per frame; townLayout() finishes it at once when something needs it)
++  yield;
+   if (TOWN_L) return TOWN_L;
++  yield;
+   const occ = new Set(), mark = (c, r) => occ.add(K(Math.floor(c), Math.floor(r))), // cells by their whole coordinates: buildings placed on half cells mark the cells they touch
+     free = (c, r, w, h) => { for (let i = -0; i < w; i++) for (let j = 0; j < h; j++) if (occ.has(K(c + i, r + j)) || c + i < 0 || r + j < 0 || c + i >= TOWN.c || r + j >= TOWN.r) return false; return true; },
+     freeP = (c, r, w, h) => { for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) if (occ.has(K(c + i, r + j)) || c + i < 0 || r + j < -OUT + 3 || c + i >= TOWN.c + OUT - 3 || r + j >= TOWN.r + 2) return false; return !blocks({ c, r, w, h }, RESERVED().map(q => ({ c: q.c - 2, r: q.r - 2, w: q.w + 4, h: q.h + 5 }))) && !railPts.some(([pc, pr]) => pc > c - 1.3 && pc < c + w + 1.3 && pr > r - 1.3 && pr < r + h + 1.3) && (window.__noDirt || !dirtPts.some(([pc, pr]) => pc > c - 1.1 && pc < c + w + 1.1 && pr > r - 1.1 && pr < r + h + 1.1)); }; // the park runs on out of town, clear of the story's sites and the railway (all of it, bend included)
++  yield;
+   const dirtPts = countryRoadPts(); // the dirt roads out to the edge of the world are solid ground too: no warehouse on them
++  yield;
+   const railPts = []; for (let q = RAIL_W - 0.4; q <= RAIL_END_S() + 0.5; q += 0.4) { const p = railAt(q); railPts.push([p.c, p.r]); }
++  yield;
+   const streets = STREETS.map((s, i) => ({ pts: keepClear(roundPath(jitter(s, i * 31 + 1, 0.35), 1.3, 0.25), fixedRects(), 0.9), w: tune.streetW, main: i <= 1 })), river = extendRiver(keepClear(spline(jitter(RIVER, 97, 1.6), 0.25), fixedRects(), RIVER_W + 0.5));
++  yield;
+   for (const st of streets) for (const end of [0, 1]) { // like a real piazza: every street that reaches it joins the ring round the fountain
+     const p = end ? st.pts[st.pts.length - 1] : st.pts[0], d = Math.hypot(p[0] - PIAZZA.c, p[1] - PIAZZA.r);
+     if (d > PIAZZA.rad + 1.5 || d <= ROUND_R + 0.05) continue;
+@@ -4875,6 +4920,7 @@ function townLayout() { // worked out once: what stands where
+     add.push([PIAZZA.c + (p[0] - PIAZZA.c) / d * ROUND_R, PIAZZA.r + (p[1] - PIAZZA.r) / d * ROUND_R]);
+     if (end) st.pts.push(...add); else st.pts.unshift(...add.reverse());
+   }
++  yield;
+   for (const st of streets) for (const end of [0, 1]) { /* a street that ends at another one meets its centre line: a clean T, never a jog or a gap */
+     const p = end ? st.pts[st.pts.length - 1] : st.pts[0]; if (Math.hypot(p[0] - PIAZZA.c, p[1] - PIAZZA.r) < PIAZZA.rad + 1.6) continue; let best = null;
+     for (const o of streets) if (o !== st) for (let i = 0; i + 1 < o.pts.length; i++) { const a = o.pts[i], b = o.pts[i + 1], vx = b[0] - a[0], vy = b[1] - a[1], L2 = vx * vx + vy * vy || 1e-9, t = Math.max(0, Math.min(1, ((p[0] - a[0]) * vx + (p[1] - a[1]) * vy) / L2)), q = [a[0] + vx * t, a[1] + vy * t], d = Math.hypot(q[0] - p[0], q[1] - p[1]); if (!best || d < best.d) best = { d, q }; }
+@@ -4882,22 +4928,39 @@ function townLayout() { // worked out once: what stands where
+     const add = []; for (let k = 0.25; k < best.d; k += 0.25) add.push([p[0] + (best.q[0] - p[0]) * k / best.d, p[1] + (best.q[1] - p[1]) * k / best.d]); add.push(best.q);
+     if (end) st.pts.push(...add); else st.pts.unshift(...add.reverse());
+   }
+-  for (const s of streets) for (const [c, r] of s.pts) for (let cc = Math.floor(c - 2); cc <= c + 2; cc++) for (let rr = Math.floor(r - 2); rr <= r + 2; rr++) if (rectDist([c, r], { c: cc, r: rr, w: 1, h: 1 }) < s.w * 0.75 + 0.3) mark(cc, rr); // the road and its pavements, every cell they touch
+-  for (const [c, r] of river) for (let cc = Math.floor(c - 3); cc <= c + 3; cc++) for (let rr = Math.floor(r - 3); rr <= r + 3; rr++) if (rectDist([c, r], { c: cc, r: rr, w: 1, h: 1 }) < RIVER_W + 0.3) mark(cc, rr); // every cell the water touches, and a bank
++  yield;
++  for (const s of streets) for (const [c, r] of s.pts) { yield; for (let cc = Math.floor(c - 2); cc <= c + 2; cc++) for (let rr = Math.floor(r - 2); rr <= r + 2; rr++) if (rectDist([c, r], { c: cc, r: rr, w: 1, h: 1 }) < s.w * 0.75 + 0.3) mark(cc, rr); } // the road and its pavements, every cell they touch
++  yield;
++  for (const [c, r] of river) { yield; for (let cc = Math.floor(c - 3); cc <= c + 3; cc++) for (let rr = Math.floor(r - 3); rr <= r + 3; rr++) if (rectDist([c, r], { c: cc, r: rr, w: 1, h: 1 }) < RIVER_W + 0.3) mark(cc, rr); } // every cell the water touches, and a bank
++  yield;
+   for (let c = 0; c < TOWN.c; c++) for (let r = 0; r < TOWN.r; r++) if (Math.hypot(c + 0.5 - PIAZZA.c, (r + 0.5 - PIAZZA.r) * 1.1) < PIAZZA.rad) mark(c, r);
+-  for (const st of streets) for (const q of st.pts) if (river.some(p => Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.7)) for (let dc = -2; dc <= 2; dc++) for (let dr = -2; dr <= 2; dr++) mark(q[0] + dc, q[1] + dr); // room for the bridge and its approaches
++  yield;
++  for (const st of streets) for (const q of st.pts) { yield; if (river.some(p => Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.7)) for (let dc = -2; dc <= 2; dc++) for (let dr = -2; dr <= 2; dr++) mark(q[0] + dc, q[1] + dr); } // room for the bridge and its approaches
++  yield;
+   for (const q of RESERVED()) for (let c = q.c - 2; c <= q.c + q.w + 1; c++) for (let r = q.r - 2; r <= q.r + q.h + 3; r++) mark(c, r); // the story's sites and buildings-to-come
++  yield;
+   for (let c = HOME.c - 2; c <= HOME.c + HOME.w + 2; c++) for (let r = HOME.r - 2; r <= HOME.r + HOME.h + 5; r++) mark(c, r); // room round your first factory, nothing in front of it
++  yield;
+   for (let c = 19; c < TOWN.c; c++) { mark(c, Math.floor(RAIL_R)); mark(c, Math.floor(RAIL_R - 0.5)); }
++  yield;
+   for (const [pc, pr] of railPts) for (let dc = -1; dc <= 1; dc++) for (let dr = -1; dr <= 1; dr++) if (Math.hypot(dc, dr) <= 1.2) mark(pc + dc * 0.6, pr + dr * 0.6); // the whole line, bend and all
++  yield;
+   for (const [pc, pr] of dirtPts) if (pc > -1 && pc < TOWN.c + 1 && pr > -1 && pr < TOWN.r + 1) { mark(pc, pr); mark(pc + 0.6, pr); mark(pc - 0.6, pr); mark(pc, pr + 0.6); mark(pc, pr - 0.6); } // and the dirt roads where they leave town
++  yield;
+   const access = TIERS.map((T, st) => accessRoad(st, streets)); // the lorry road to each site's warehouse, joined to the nearest street
++  yield;
+   for (const pts of access) for (const [c, r] of pts) { mark(Math.floor(c), Math.floor(r)); mark(Math.floor(c + 0.4), Math.floor(r)); mark(Math.floor(c - 0.4), Math.floor(r)); }
++  yield;
+   const big = BIG;
++  yield;
+   for (const q of PARKS) for (let c = q.c - 0.5; c <= q.c + q.w + 0.5; c++) for (let r = q.r - 0.5; r <= q.r + q.h + 0.5; r++) mark(c, r); // the parks stay green
++  yield;
+   for (const b of big) for (let i = -1; i <= b.w; i++) for (let j = -1; j <= b.h; j++) mark(b.c + i, b.r + j);
++  yield;
+   const houses = [], sheds = [], pools = [];
++  yield;
+   const pal = ['#e8c88a', '#e0a878', '#f0dcb8', '#e8b8a8', '#c8d0a8', '#f2e2a8', '#d8b890', '#e8d0c0'], roofs = ['#b0543c', '#a04a34', '#b8623e', '#8a3a2e', '#9a5a3a'];
++  yield;
+   streets.forEach((s, si) => { // terraced houses along both sides, tight in the old centre, looser further out
+     for (let i = 0; i < s.pts.length - 1; i += 3) {
+       const [c, r] = s.pts[i], [c2, r2] = s.pts[Math.min(s.pts.length - 1, i + 1)], dx = c2 - c, dy = r2 - r, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L;
+@@ -4917,17 +4980,21 @@ function townLayout() { // worked out once: what stands where
+     }
+   });
+   // the industrial park, like an aerial photo of one: big logistics warehouses and solar-roofed halls in rows along its streets, a car park beside some; then whatever else fits
++  yield;
+   { // fill the park's blocks in a grid: big warehouses first, then solar-roofed halls, then car parks, a strip of verge round each
+     const sizes = [['works', 6, 2], ['saw', 5, 2], ['gantry', 4, 2], ['works', 6, 2], ['saw', 5, 2], ['lot', 3, 2]]; // each footprint in its sprite's own proportions (works 1:3, sawtooth 2:5, gantry 1:2), so nothing is drawn stretched or overhanging // old Italian works: long plastered halls, sawtooth sheds, a steel yard under a gantry crane
+-    for (let r = -OUT + 4; r < TOWN.r; r++) for (let c = 22; c < TOWN.c + OUT - 3; c++) { if (indK(c, r) < tune.parkIndK) continue;
++    for (let r = -OUT + 4; r < TOWN.r; r++) for (let c = 22; c < TOWN.c + OUT - 3; c++) { if (c === 22) yield; if (indK(c, r) < tune.parkIndK) continue;
+       const h = hash(c * 13 + 5, r * 7 + 3);
+       const order = h % 3 === 0 ? [sizes[1], sizes[3], sizes[0], sizes[4], sizes[2], sizes[5]] : h % 3 === 1 ? [sizes[3], sizes[1], sizes[0], sizes[2], sizes[4], sizes[5]] : sizes;
+       for (const [kind, w, hh] of order) { if (kind === 'lot' && (h % 3 || !streets.some(st => st.pts.some(([x, y]) => Math.hypot(Math.max(c - x, 0, x - c - w), Math.max(r - y, 0, y - r - hh)) < st.w * 0.75 + 1.2)))) continue; if (!freeP(c - 1, r - 1, w + 2, hh + 2)) continue; // lorries park beside a street
+         for (let a = -1; a <= w; a++) for (let b = -1; b <= hh; b++) mark(c + a, r + b); sheds.push({ kind, c, r, w, h: hh, k: h }); break; } }
+   }
+   // the industrial side, laid out loosely: whatever fits, more of it the further east
++  yield;
+   const kinds = [['shed', 4, 3], ['brick', 4, 2], ['silos', 2, 2], ['containers', 3, 2], ['lot', 3, 2], ['workshop', 2, 2], ['tower', 1, 1], ['shed', 3, 3], ['brick', 3, 3], ['substation', 2, 2]];
++  yield;
+   let towers = 0;
++  yield;
+   for (let pass = 0; pass < 260; pass++) {
+     const h1 = hash(pass * 7 + 3, pass * 13 + 5), h2 = hash(pass * 11 + 1, pass * 3 + 9), h3 = hash(pass * 5 + 2, pass * 17 + 4);
+     const c = 18 + h1 % (TOWN.c - 20), r = h2 % (TOWN.r - 2), h = h1 * 1000 + h2;
+@@ -4940,15 +5007,25 @@ function townLayout() { // worked out once: what stands where
+     for (let a = 0; a < w; a++) for (let b = 0; b < hh; b++) mark(c + a, r + b);
+     sheds.push({ kind, c, r, w, h: hh, k: h });
+   }
+-  const drives = driveways(houses.concat(sheds, big, GROWTH), houses.concat(sheds, big, GROWTH, TIERS.map(T => T.site), PARKS, pools.map(q => ({ c: q.c, r: q.r, w: 1, h: 1 }))), streets.map(s => s.pts).concat(access, [dirtPts]), river, railPts); // a small road from every building the streets do not reach
++  yield;
++  const drives = yield* driveways(houses.concat(sheds, big, GROWTH), houses.concat(sheds, big, GROWTH, TIERS.map(T => T.site), PARKS, pools.map(q => ({ c: q.c, r: q.r, w: 1, h: 1 }))), streets.map(s => s.pts).concat(access, [dirtPts]), river, railPts); // a small road from every building the streets do not reach
++  yield;
+   for (const d of drives) for (const [c, r] of d.pts) mark(c, r);
++  yield;
+   const trees = [];
++  yield;
+   const solid = houses.concat(sheds, big, GROWTH, TIERS.map(T => T.site), PARKS); // buildings whose sprites a tree must not grow through
++  yield;
+   for (let c = 0; c < TOWN.c; c++) for (let r = 0; r < TOWN.r; r++) { const h = hash(c * 3 + 1, r * 5 + 2); if (!occ.has(K(c, r)) && h % Math.round(4 + indK(c, r) * 26) === 0) { const x = c + 0.3 + (h % 5) / 10, y = r + 0.3 + ((h >> 3) % 5) / 10; if (!solid.some(o => x > o.c - 1.6 && x < o.c + o.w + 0.6 && y > o.r - 1.6 && y < o.r + o.h + 0.6) && !streets.some(st => st.pts.some(q => Math.abs(q[0] - x) < 2 && Math.hypot(q[0] - x, q[1] - y) < st.w * 0.75 + 0.35))) trees.push([x, y]); } }
++  yield;
+   const crossings = []; // a level crossing wherever a street or a dirt road meets the railway
++  yield;
+   for (const pts of streets.map(s => s.pts).concat([dirtPts], access)) for (const [c, r] of pts) if (Math.abs(r - RAIL_R) < 0.3 && c > RAIL_W - 0.5 && c < RAIL_END_S() && !crossings.some(x => Math.hypot(x.c - c, x.r - RAIL_R) < 2.5)) crossings.push({ c, r: RAIL_R });
++  yield;
+   for (const x of crossings) for (let dc = -1; dc <= 1; dc++) for (let dr = -1; dr <= 1; dr++) mark(x.c + dc, x.r + dr);
++  yield;
+   const flowers = []; // patches of wild flowers and flowering bushes on the free grass
++  yield;
+   for (let c = 0; c < TOWN.c; c++) for (let r = 0; r < TOWN.r; r++) { const h = hash(c * 7 + 3, r * 11 + 5); if (!occ.has(K(c, r)) && h % tune.flowerEvery === 0 && indK(c, r) < 0.5) { const x = c + 0.25 + (h % 5) / 10, y = r + 0.25 + ((h >> 3) % 5) / 10; if (!trees.some(([a, b]) => Math.hypot(a - x, b - y) < 0.9) && !solid.some(o => x > o.c - 1.2 && x < o.c + o.w + 0.4 && y > o.r - 1.2 && y < o.r + o.h + 0.4)) flowers.push([x, y, h % 3]); } }
+   TOWN_L = { streets, river, big, houses, sheds, trees, access, pools, crossings, flowers, drives }; return TOWN_L;
+ }
+@@ -6639,7 +6716,7 @@ function startGame(cont) {
+   SAVE_KEY = MAIN_KEY;
+   if (cont && hasSave()) { if (!load()) { reset(); state.introT = 0; scene = 'intro'; startAudio(); return; } scene = 'play'; startAudio(); return; }
+   if (!cont && hasSave()) { if (!confirmNew) { confirmNew = 1; return; } confirmNew = 0; wipeSave(); }
+-  reset(); state.introT = 0; scene = 'intro'; startAudio(); if (!storeGet(VIDEO_KEY)) openVideo();
++  reset(TITLE_WS || undefined); TITLE_WS = 0; state.introT = 0; scene = 'intro'; startAudio(); if (!storeGet(VIDEO_KEY)) openVideo();
+ }
+ function pickButton(x, y) { // the button a tap at (x, y) means: the top one under the finger; on a phone a small button also takes a tap that lands just beside it (the nearest one when several do)
+   const near = [], inside = b => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h; let cover = null;
+@@ -6671,6 +6748,11 @@ function step() {
+ let last, acc = 0, ALPHA = 1;
+ function tick() {
+   const now = clock.now();
++  if (LAY) { // the world's layout is worked out a slice per frame; the intro and the game wait for it (a short loading frame) rather than stall on the first draw
++    const need = (scene === 'intro' || scene === 'play') && !worldReady();
++    layoutPump(need ? tune.layoutGateMs : tune.layoutSliceMs);
++    if (need && LAY) { last = now; acc = 0; ctx.setTransform(VIEW_R, 0, 0, VIEW_R, 0, 0); ctx.fillStyle = '#141008'; ctx.fillRect(0, 0, W, H); text('Carico la città...', W / 2, H / 2, 26, '#e8dcc0'); return; }
++  }
+   acc += Math.min(now - last, 0.25); last = now;
+   while (acc >= STEP) { GRID_V++; step(); acc -= STEP; }
+   ALPHA = acc / STEP;
+@@ -6679,8 +6761,9 @@ function tick() {
+ function drawFrame() { ctx.setTransform(VIEW_R, 0, 0, VIEW_R, 0, 0); scenes[scene].draw(); }
+ ORDER.forEach(t => { for (let mk = 1; mk <= 5; mk++) machImg(t, mk); }); // start loading every machine sprite
+ const FT = { avg: 1 / 60, at: 0, last: 0 }; // frame time, smoothed
++let CAP_EXTRA = 0; // seconds a frame is meant to take beyond 1/60 (the frame cap), so a capped game is not mistaken for a slow one
+ function adaptRes() { // a slow device draws fewer pixels (a little softer, much smoother); a fast one goes back to full sharpness
+-  if (!tune.autoRes) return; const now = performance.now(), dt = FT.last ? (now - FT.last) / 1000 : 1 / 60; FT.last = now; if (dt > 0.5) return; // a tab that was hidden is not slow
++  if (!tune.autoRes) return; const now = performance.now(), dt = FT.last ? Math.max(1 / 240, (now - FT.last) / 1000 - CAP_EXTRA) : 1 / 60; FT.last = now; if (dt > 0.5) return; // a tab that was hidden is not slow
+   FT.avg += (dt - FT.avg) * 0.05; if (now - FT.at < 2500) return;
+   if (FT.avg > 1 / tune.resLowFps && RES > tune.resMin) { RES = Math.max(tune.resMin, RES * 0.8); FT.at = now; fit(); }
+   else if (FT.avg < 1 / tune.resHighFps && RES < 1) { RES = Math.min(1, RES * 1.15); FT.at = now; fit(); }
+@@ -6690,7 +6773,20 @@ function loopError(e) { /* the game goes on after a failed frame: the error is s
+   acc = 0; // a step that failed must not leave time owing
+   if (LOOP_ERRORS++ < 20) setTimeout(() => { throw e; });
+ }
+-function frame() { requestAnimationFrame(frame); try { tick(); adaptRes(); } catch (e) { loopError(e); } }
++let lastInput = -9, lastRun = 0;
++for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'keydown', 'wheel', 'touchstart']) addEventListener(ev, () => { lastInput = clock.now(); }, { capture: true, passive: true });
++function frameCap(now) { // fps ceiling for this moment: lower in the title, pause and panels, and in the city view when nobody touches anything; a touch or key lifts it at once so input stays responsive
++  if (now - lastInput < tune.fpsWakeSec) return tune.fpsPlay;
++  if (scene === 'title' || scene === 'pause' || (scene === 'play' && state && state.panel)) return Math.min(tune.fpsPlay, tune.fpsMenu);
++  if (scene === 'play' && state && state.town && !state.tween && now - lastInput > tune.fpsIdleSec) return Math.min(tune.fpsPlay, tune.fpsCityIdle);
++  return tune.fpsPlay;
++}
++function frame() {
++  requestAnimationFrame(frame);
++  const now = clock.now(), cap = Math.max(1, frameCap(now)); if (now - lastRun < 1 / cap - 0.0035) return; // skip this vsync
++  lastRun = now; CAP_EXTRA = Math.max(0, 1 / cap - 1 / 60);
++  try { tick(); adaptRes(); } catch (e) { loopError(e); }
++}
+ function timer() { if (document.visibilityState === 'visible' && clock.now() - last > 0.1) { try { tick(); } catch (e) { loopError(e); } } }
+ 
+ // ---- What a check can read and drive (?manual=1 stops the loop; players never see it) ----
+@@ -6711,7 +6807,9 @@ addEventListener('pagehide', saveOnHide);
+ document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveOnHide(); }); // a phone can end the app while it is in the background: save when it leaves the screen
+ 
+ restoreFromNative();
+-reset();
++let TITLE_WS = Math.floor(Date.now() % 900000) + 1; // the world of the next new game, worked out while the title is up
++let bootWs = TITLE_WS; try { const raw = storeGet(SAVE_KEY), d = raw && wlParse(raw); if (d && typeof d === 'object' && isFinite(d.worldSeed)) bootWs = Math.round(d.worldSeed); } catch (_) { /* no readable save: the new game's world */ } // with a save, the title works out its world (Continue is the likely tap)
++reset(bootWs);
+ scene = params.get('scene') || 'title';
+ last = clock.now();
+ if (params.get('manual') === '1') drawFrame();

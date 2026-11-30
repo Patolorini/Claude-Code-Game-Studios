@@ -1,0 +1,52 @@
+== run-all.sh
+ok   qa.js: sandbox skills -> ok ERRORS 0 
+ok   qa2.js: ERRORS 0  
+ok   vis.t.js: {"site":"Grande stabilimento","stage":4,"issues":{}} ERR [] 
+ok   walls.t.js: {} ERR [] 
+ok   off.t.js: ERR [] 
+ok   preload.t.js: listed 201 asked 201 pending 0 bad [] not listed [] listed but gone [] ERR [] 
+
+== recording of the new player (log: seconds of the recording)
+[[2.58,title],[3.42,intro],[5.47,play],[7.39,zoomed],[8.91,store],[10.9,shop],[12.02,buy],[14.17,placed],[16.8,bolts],[22.83,bolts done],[26.35,gauges],[31.48,gauges done],[33.23,built],[35.25,speed x3],[40.94,selling],[42.44,end]]; end state: sold 6, goal 5, one machine built, operator at work, no page errors
+
+== video138.t.js with the new video
+{
+ "beforeStart": {
+  "open": false
+ },
+ "firstGame": {
+  "open": true,
+  "src": "assets/tutorial.mp4",
+  "ready": 4,
+  "t": 2.4,
+  "paused": false,
+  "err": false,
+  "dur": 34.5,
+  "w": 1280
+ },
+ "flagSet": "1",
+ "sceneWhileOpen": "intro",
+ "sceneAfterEnterWhileOpen": "intro",
+ "afterEscape": {
+  "open": false
+ },
+ "titleButton": true,
+ "fromTitle": {
+  "open": true,
+  "src": "assets/tutorial.mp4",
+  "ready": 4,
+  "t": 2.4,
+  "paused": false,
+  "err": false,
+  "dur": 34.5,
+  "w": 1280
+ },
+ "closed": {
+  "open": false
+ },
+ "pauseButton": true,
+ "fromPause": {
+  "open": true,
+  "src": "assets/tutorial.mp4",
+  "ready": 4,
+  "t": 1.9,

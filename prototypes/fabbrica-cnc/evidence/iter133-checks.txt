@@ -1,0 +1,28 @@
+== qa.js
+sandbox -> ["play",50]
+sandbox skills -> ok
+ERRORS 0
+== qa2.js
+ERRORS 0 
+== vis.t.js
+{"site":"Fabbrica moderna","stage":3,"issues":{}}
+{"site":"Grande stabilimento","stage":4,"issues":{}}
+ERR []
+== walls.t.js
+{}
+ERR []
+== off.t.js
+ERR []
+== preload.t.js
+listed 201 asked 201 pending 0 bad [] not listed [] listed but gone [] ERR []
+== how.t.js
+after intro seen [0,1,2,3]
+second time intro qbtn {"x":1028,"y":101,"w":46,"h":40}
+after ? how 
+ERR []
+== howflow.t.js
+open: how
+after Ho capito: intro
+after Inizia: play dials 2
+next time: intro, saved 2 
+ERR []

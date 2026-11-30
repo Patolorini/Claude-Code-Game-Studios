@@ -1,0 +1,23 @@
+{
+  "name": "workline-factory-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "PROTOTYPE - NOT FOR PRODUCTION. Native Android and iOS shell (Capacitor 6) around the Workline Factory browser game built from prototypes/fabbrica-cnc/dist.",
+  "scripts": {
+    "web": "bash scripts/copy-web.sh",
+    "sync": "bash scripts/copy-web.sh && npx cap sync",
+    "android:apk": "bash scripts/copy-web.sh && npx cap sync android && cd android && ./gradlew assembleDebug"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.2.1",
+    "@capacitor/core": "^6.2.1",
+    "@capacitor/ios": "^6.2.1",
+    "@capacitor/preferences": "^6.0.4",
+    "@capacitor/screen-orientation": "^6.0.3",
+    "@capacitor/splash-screen": "^6.0.3",
+    "@capacitor/status-bar": "^6.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.2.1"
+  }
+}

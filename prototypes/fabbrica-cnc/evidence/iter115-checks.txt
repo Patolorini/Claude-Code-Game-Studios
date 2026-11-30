@@ -1,0 +1,65 @@
+{"seed":0,"linesOnOtherRoad_unfiltered":248,"linesOnOtherRoad_drawn":0,"streetEndsNotMeeting":0}
+{"seed":7919,"linesOnOtherRoad_unfiltered":352,"linesOnOtherRoad_drawn":0,"streetEndsNotMeeting":0}
+{"seed":15838,"linesOnOtherRoad_unfiltered":360,"linesOnOtherRoad_drawn":0,"streetEndsNotMeeting":0}
+{"seed":23757,"linesOnOtherRoad_unfiltered":243,"linesOnOtherRoad_drawn":0,"streetEndsNotMeeting":0}
+{"seed":31676,"linesOnOtherRoad_unfiltered":248,"linesOnOtherRoad_drawn":0,"streetEndsNotMeeting":0}
+{"seed":39595,"linesOnOtherRoad_unfiltered":334,"linesOnOtherRoad_drawn":0,"streetEndsNotMeeting":0}
+{"seed":47514,"linesOnOtherRoad_unfiltered":321,"linesOnOtherRoad_drawn":0,"streetEndsNotMeeting":0}
+{"seed":55433,"linesOnOtherRoad_unfiltered":365,"linesOnOtherRoad_drawn":0,"streetEndsNotMeeting":0}
+{"seed":63352,"linesOnOtherRoad_unfiltered":244,"linesOnOtherRoad_drawn":0,"streetEndsNotMeeting":0}
+{"seed":71271,"linesOnOtherRoad_unfiltered":247,"linesOnOtherRoad_drawn":0,"streetEndsNotMeeting":0}
+{"seed":79190,"linesOnOtherRoad_unfiltered":299,"linesOnOtherRoad_drawn":0,"streetEndsNotMeeting":0}
+{"seed":87109,"linesOnOtherRoad_unfiltered":244,"linesOnOtherRoad_drawn":0,"streetEndsNotMeeting":0}
+{"seed":95028,"linesOnOtherRoad_unfiltered":242,"linesOnOtherRoad_drawn":0,"streetEndsNotMeeting":0}
+{"seed":102947,"linesOnOtherRoad_unfiltered":298,"linesOnOtherRoad_drawn":0,"streetEndsNotMeeting":0}
+{"seed":110866,"linesOnOtherRoad_unfiltered":354,"linesOnOtherRoad_drawn":0,"streetEndsNotMeeting":0}
+{"seed":118785,"linesOnOtherRoad_unfiltered":352,"linesOnOtherRoad_drawn":0,"streetEndsNotMeeting":0}
+{"seed":126704,"linesOnOtherRoad_unfiltered":361,"linesOnOtherRoad_drawn":0,"streetEndsNotMeeting":0}
+{"seed":134623,"linesOnOtherRoad_unfiltered":364,"linesOnOtherRoad_drawn":0,"streetEndsNotMeeting":0}
+{"seed":142542,"linesOnOtherRoad_unfiltered":253,"linesOnOtherRoad_drawn":0,"streetEndsNotMeeting":0}
+{"seed":150461,"linesOnOtherRoad_unfiltered":248,"linesOnOtherRoad_drawn":0,"streetEndsNotMeeting":0}
+ERR []
+== qa.js
+title -> title
+sandbox -> ["play",50]
+sandbox skills -> ok
+ERRORS 0
+== qa2.js
+ERRORS 0 
+== town.t.js
+{"seed":42,"wet":[],"onRoad":[],"treesWet":0,"bridges":0,"noBridge":0,"jumps":0,"nearFount":2,"deadEnds":0}
+{"seed":1234,"wet":[],"onRoad":[],"treesWet":0,"bridges":0,"noBridge":0,"jumps":0,"nearFount":2,"deadEnds":0}
+{"seed":99991,"wet":[],"onRoad":[],"treesWet":0,"bridges":0,"noBridge":0,"jumps":0,"nearFount":2,"deadEnds":0}
+ERR []
+== vis.t.js
+{"site":"Stabilimento","stage":2,"issues":{}}
+{"site":"Fabbrica moderna","stage":3,"issues":{}}
+{"site":"Grande stabilimento","stage":4,"issues":{}}
+ERR []
+== park.t.js
+{"worlds":20,"park":488,"bad":[]} ERR []
+== fit.t.js
+{"cases":252,"overhang":0,"eg":[]} ERR []
+== world.t.js
+{}
+
+ERR []
+== access.t.js
+ "checked": 483,
+ "far": {},
+ "eg": []
+} ERR []
+== ground.t.js
+ "notDrawn": 0,
+ "examples": []
+}
+ERR []
+== preload.t.js
+listed 165 asked 165 pending 0 bad [] not listed [] listed but gone [] ERR []
+== walls.t.js
+{}
+ERR []
+== off.t.js
+ERR []
+== glass.t.js
+{"samples":56327,"nearGlass":0,"inPot":0,"worst":0.30233517731539905,"eg":[]} ERR []

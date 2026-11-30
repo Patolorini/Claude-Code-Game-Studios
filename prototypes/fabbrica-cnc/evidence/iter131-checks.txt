@@ -1,0 +1,20 @@
+recoloured pictures 54 ERR []
+{"operators":5,"counts":{"grey":1,"auburn":1,"blonde":1,"as drawn":1,"black":1}} ERR []
+== qa.js
+sandbox skills -> ok
+ERRORS 0
+== qa2.js
+ERRORS 0 
+== vis.t.js
+{"site":"Grande stabilimento","stage":4,"issues":{}}
+ERR []
+== walls.t.js
+{}
+ERR []
+== off.t.js
+ERR []
+== preload.t.js
+listed 201 asked 201 pending 0 bad [] not listed [] listed but gone [] ERR []
+== r115/walk.t.js
+walkb_tech1.png: feet jump 3.0 -> 0.0 px, body slide 0.2 -> 0.1, size change at start/stop 0.5 -> 0.0, feet change at start/stop 0.0 -> 0.0
+ERR []

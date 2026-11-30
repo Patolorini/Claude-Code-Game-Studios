@@ -1,0 +1,23 @@
+{"hauler":"21","spot":{"c":16.14013480392157,"r":3.4765931372549015,"right":false},"op":[15.54013480392157,4.076593137254902],"path":18}
+at pickup {"c":16.14,"r":3.48,"path":1,"carry":true,"wait":0.82,"liftFace":false} distance to the spot 0.00
+operators [{"working":true,"back":false,"right":false},{"working":true,"back":false,"right":false},{"working":false,"back":false,"right":false}] ERR []
+== qa.js
+sandbox skills -> ok
+ERRORS 0
+== qa2.js
+ERRORS 0 
+== vis.t.js
+{"site":"Grande stabilimento","stage":4,"issues":{}}
+ERR []
+== walls.t.js
+{}
+ERR []
+== off.t.js
+ERR []
+== glass.t.js
+{"samples":59454,"nearGlass":0,"inPot":0,"worst":0.3057546742493287,"eg":[]} ERR []
+== preload.t.js
+listed 197 asked 197 pending 0 bad [] not listed [] listed but gone [] ERR []
+== r115/tap.t.js
+placed ["T1","L2","F3","D4","X5","T1","L2","F3","D4","X5"]
+{"onDrawing":20,"onDrawingOpened":18,"onEmptyFloor":17,"onEmptyFloorOpened":0,"eg":["zoom 1.2 D4: click on its drawing did not open it","zoom 2 D4: click on its drawing did not open it"],"emptyFloorTheOldTapAreaCovered":

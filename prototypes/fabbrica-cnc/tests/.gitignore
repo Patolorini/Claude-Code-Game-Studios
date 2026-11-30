@@ -1,0 +1,7 @@
+*.png
+*.txt
+out/
+sim/out*/
+sim/*.json
+sim/dbg*.js
+.server.pid

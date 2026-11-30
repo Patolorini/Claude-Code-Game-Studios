@@ -1,0 +1,57 @@
+== run-all.sh
+ok   qa.js: sandbox skills -> ok ERRORS 0 
+ok   qa2.js: ERRORS 0  
+ok   vis.t.js: {"site":"Grande stabilimento","stage":4,"issues":{}} ERR [] 
+ok   walls.t.js: } ERR [] 
+ok   off.t.js: ERR [] 
+ok   preload.t.js: listed 201 asked 201 pending 0 bad [] not listed [] listed but gone [] ERR [] 
+
+== video138.t.js (Chrome with H.264)
+{
+ "beforeStart": {
+  "open": false
+ },
+ "firstGame": {
+  "open": true,
+  "src": "assets/tutorial.mp4",
+  "ready": 4,
+  "t": 2.4,
+  "paused": false,
+  "err": false,
+  "dur": 76.5,
+  "w": 1280
+ },
+ "flagSet": "1",
+ "sceneWhileOpen": "intro",
+ "sceneAfterEnterWhileOpen": "intro",
+ "afterEscape": {
+  "open": false
+ },
+ "titleButton": true,
+ "fromTitle": {
+  "open": true,
+  "src": "assets/tutorial.mp4",
+  "ready": 4,
+  "t": 2.4,
+  "paused": false,
+  "err": false,
+  "dur": 76.5,
+  "w": 1280
+ },
+ "closed": {
+  "open": false
+ },
+ "pauseButton": true,
+ "fromPause": {
+  "open": true,
+  "src": "assets/tutorial.mp4",
+  "ready": 4,
+  "t": 1.9,
+  "paused": false,
+  "err": false,
+  "dur": 76.5,
+  "w": 1280
+ },
+ "noSecondAutoplay": "flag kept"
+}
+ERR []

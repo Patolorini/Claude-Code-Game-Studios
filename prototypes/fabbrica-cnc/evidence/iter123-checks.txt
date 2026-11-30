@@ -1,0 +1,22 @@
+{"cases":50,"tapAreaMostlyEmpty":2,"machineNotTappable":0,"worstEmptyPct":56,"worstMissPct":0,"tapPointsMoreThan9pxFromTheDrawing":357,"before":{"tapPointsMoreThan9pxFromTheDrawing":27423,"casesWithOver5pctOfTheMachineNotTappable":11}} 
+placed ["T1","L2","F3","D4","X5","T1","L2","F3","D4","X5"]
+{"onDrawing":20,"onDrawingOpened":20,"onEmptyFloor":17,"onEmptyFloorOpened":0,"eg":[],"emptyFloorTheOldTapAreaCovered":17} ERR []
+== qa.js
+sandbox -> ["play",50]
+sandbox skills -> ok
+ERRORS 0
+== qa2.js
+ERRORS 0 
+== vis.t.js
+{"site":"Fabbrica moderna","stage":3,"issues":{}}
+{"site":"Grande stabilimento","stage":4,"issues":{}}
+ERR []
+== walls.t.js
+{}
+ERR []
+== off.t.js
+ERR []
+== glass.t.js
+{"samples":57403,"nearGlass":0,"inPot":0,"worst":0.3057546742493287,"eg":[]} ERR []
+== preload.t.js
+listed 165 asked 165 pending 0 bad [] not listed [] listed but gone [] ERR []

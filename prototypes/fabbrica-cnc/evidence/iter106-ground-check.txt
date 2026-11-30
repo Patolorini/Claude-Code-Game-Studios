@@ -1,0 +1,25 @@
+layers on (40 worlds x 5 sites):
+{
+ "worlds": 40,
+ "sites": 200,
+ "underHall": 0,
+ "roadOnWater": 0,
+ "laneOnWater": 0,
+ "railUnderHall": 0,
+ "deadEnds": 0,
+ "notDrawn": 0,
+ "examples": []
+}
+layers off, same check (proves it catches the faults):
+{
+ "worlds": 40,
+ "sites": 200,
+ "underHall": 58,
+ "roadOnWater": 0,
+ "laneOnWater": 0,
+ "railUnderHall": 40,
+ "deadEnds": 0,
+ "notDrawn": 0,
+ "examples": [
+ ]
+}
