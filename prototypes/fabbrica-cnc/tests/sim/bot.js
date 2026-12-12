@@ -39,7 +39,7 @@ window.BOT = (() => {
       const have = t => b.machines.filter(m => m.type === t).length;
       const want = unlocked.slice().sort((a, c) => have(a) - have(c) || ORDER.indexOf(a) - ORDER.indexOf(c))[0]; if (!want) return;
       const mk = O.mk ? mkAvail(want) : 1, cost = Math.round(costOf(want) * MK_COST[mk - 1]);
-      if (S().coins < cost * O.reserve) return;
+      if (S().coins < (b.machines.length ? cost * O.reserve : cost)) return; // the very first machine is bought as soon as it can be paid
       if (powerUsed(b) + powerOf(want, mk) > powerCap(b)) { note('limit', `power full in stage ${b.stage}`); return; }
       if (b.machines.length >= Math.max(1, Math.min(staffCap(b), crewOf(b).length) - 1)) return; // no more machines than people to run them
       buy(want, mk); if (!S().placing) return;
@@ -59,6 +59,7 @@ window.BOT = (() => {
     }
   }
   function stock(b) { // keep the materials the lines use on the shelves
+    if (O.forget && rnd() < O.forget) return; // a player who forgets to order (hard levels have no automatic reorder)
     const wh = whOf(b); const mats = [...new Set(linesOf(b).map(l => l.mat).concat('acc'))]; wh.autoMats = Object.fromEntries(mats.map(m => [m, true]));
     wh.autoMat = mats[0];
     const cap = whCap(b), room = cap - whTotal(b) - onOrder(b); if (room <= 0) return;
@@ -74,7 +75,9 @@ window.BOT = (() => {
     if (b.netFault && rnd() < O.react) { startBugs(b); resolveMg(); }
     if (rackOf(b) && hasKind(b, 'pc') && b.machines.some(m => m.phase >= 2 && m.netPct == null) && !b.netFault) { openNetPick(); startNetGroup(b.machines.filter(m => m.phase >= 2 && S().netPick.includes(m.id))); resolveMg(); S().panel = null; }
   }
-  function manage() { // once per game hour, for every site
+  function manage() {
+    if (!dv('autoSell')) for (const b of S().buildings) for (const k of Object.keys(storeOf(b))) if (!jobsOf().active.some(x => jobKey(x) === k)) storeSell(b, k); // a hard level: the bot sells the finished pieces by hand
+ // once per game hour, for every site
     const view = F;
     for (const b of S().buildings) {
       F = b; S().cur = S().buildings.indexOf(b);
@@ -130,7 +133,7 @@ window.BOT = (() => {
     init(opts) {
       O = opts; R.opts = opts; let s = opts.seed * 9301 + 49297; rnd = () => ((s = (s * 233280 + 49297) % 2147483647) / 2147483647);
       try { localStorage.clear(); } catch (_) { }
-      startGame(false); endIntro(); scene = 'play';
+      beginNew(opts.diff || 'media'); endIntro(); scene = 'play';
       if (opts.gap != null) CONFIG.machGap.value = opts.gap;
       for (const [k, v] of Object.entries(opts.cfg || {})) CONFIG[k].value = v;
       S().guideHidden = true; S().speed = opts.speed;
@@ -139,7 +142,7 @@ window.BOT = (() => {
     day() { // one game day: decisions every hour, the world in fixed steps
       const end = (dayNum() + 1) * tune.dayLength, hour = tune.dayLength / 24; let nextHour = S().t;
       const e0 = S().earned;
-      while (S().t < end) {
+      while (S().t < end && !S().failed) {
         if (S().t >= nextHour) { nextHour += hour; safe('manage', manage); }
         if (!R.midChecked && dayPhase() > 0.4) { R.midChecked = true; safe('check', check); }
         if ((R.zero || 0) >= 3 && !R.noonSnap && dayPhase() > 0.4 && dayPhase() < 0.45) R.noonSnap = snap() + ` || sold ${S().sold} commute ${S().buildings.map(b => (b.commute || []).length).join('/')} haul ${S().buildings.map(b => Object.keys(b.haul || {}).length).join('/')}`;
@@ -155,7 +158,7 @@ window.BOT = (() => {
       R.daily.push([d, S().level, Math.round(S().coins), Math.round(gain), S().buildings.length, allMachines().length]);
       for (const L of [5, 10, 15, 20, 25, 30, 35, 40, 45, 50]) if (S().level >= L && R.tl['lvl' + L] == null) R.tl['lvl' + L] = d;
       if (gain <= 0 && allMachines().some(m => m.phase >= 2) && d > 3) { R.zero = (R.zero || 0) + 1; if (R.zero === 3 && !R.deepStall) R.deepStall = this.deep(); if (R.zero === 5) { note('stall', `5 days in a row with no income at level ${S().level}, stage ${TIER()}`); R.stallSnap = R.stallSnap || snap(); } } else R.zero = 0;
-      const done = S().level >= tune.maxLevel && S().buildings.length >= 5;
+      const done = (S().level >= tune.maxLevel && S().buildings.length >= 5) || !!S().failed;
       return { d, done, lvl: S().level, sites: S().buildings.length, coins: Math.round(S().coins) };
     },
     deep() { // everything about the warehouse workers, benches, crates and machines of every site
@@ -165,7 +168,7 @@ window.BOT = (() => {
     },
     report() {
       const st = S();
-      return { opts: O, day: dayNum(), level: st.level, sites: st.buildings.length, coins: Math.round(st.coins), earned: Math.round(st.earned), found: st.found.length, perks: Object.keys(st.perks).length, perksAll: perkNodes().length, jobsDone: st.jobsDone || 0,
+      return { diff: st.diff, failed: !!st.failed, debt: st.debt || 0, strikes: st.strikes || 0, opts: O, day: dayNum(), level: st.level, sites: st.buildings.length, coins: Math.round(st.coins), earned: Math.round(st.earned), found: st.found.length, perks: Object.keys(st.perks).length, perksAll: perkNodes().length, jobsDone: st.jobsDone || 0,
         machines: allMachines().length, crew: st.crew.length, tl: R.tl, issues: R.issues.map(i => ({ ...i, n: R.counts[i.kind + '|' + i.msg] })), errors: R.errors.map(e => ({ ...e, n: R.counts['ERR|' + e.msg] })),
         breaks: game.events.filter(e => e.type === 'incident').length, netFaults: game.events.filter(e => e.type === 'netFault').length, daily: R.daily, ms: Date.now() - R.start, stallSnap: R.stallSnap || null, noonSnap: R.noonSnap || null, deepStall: R.deepStall || null, endSnap: snap() };
     },

@@ -233,6 +233,10 @@ function startAudio() {
 }
 function setMuted(m) { muted = m; if (audio) audio.out.gain.value = m ? 0 : tune.volume; }
 addEventListener('tune', () => setMuted(muted));
+// accessibility: two switches kept on the device (not in the save): "Ago lento" halves the needle, "Senza tempo" removes the time lost on mistakes
+const ACC = { slow: storeGet('wl_acc_slow') === '1', calm: storeGet('wl_acc_calm') === '1' };
+const pen = x => ACC.calm ? 0 : x * dv('pen');
+function setAcc(k) { ACC[k] = !ACC[k]; if (ACC[k] && state) state.assist = true; storeSet('wl_acc_' + k, ACC[k] ? '1' : '0'); sfx.click(); }
 function tone(freq, dur, type = 'square', vol = 0.3, delay = 0) {
   if (!audio || muted) return;
   const t = audio.ac.currentTime + delay, o = audio.ac.createOscillator(), g = audio.ac.createGain();
@@ -269,7 +273,17 @@ const sayG = (f, name, tpl) => tpl.replace(/\{(name|a|La|la|l|sul|dal|del|un)\}/
 const mSay = (type, mk, tpl) => sayG(mFem(type, mk), mName(type, mk), tpl);
 const tSay = (type, tpl) => sayG(MACH[type].g === 'f', MACH[type].name, tpl);
 
-const mcfg = (k, t) => tune[k + t];
+// ---- Difficulty: chosen when a new game starts and never changed after; every number below is a multiplier read through dv() ----
+const DIFFS = ['facile', 'media', 'difficile', 'estrema'];
+const DIFF = {
+  facile:    { name: 'Facile',    col: '#7ef0a0', coins: 1500, cost: 0.8,  wage: 0.8,  brk: 0.5, age: 1.3,  pen: 0.3, lim: 1.5,  needle: 0.6, reward: 0.9, sellv: 1.1,  bug: 0.7, autoBuy: true,  autoSell: true,  autoCrew: true,  fixed: 0, rate: 0, strikes: 0, lines: ['Più monete all\'inizio, prezzi più bassi', 'Guasti rari, errori quasi gratis', 'Riordino, vendita e squadra automatici'] },
+  media:     { name: 'Media',     col: '#ffe08a', coins: 900,  cost: 1,    wage: 1,    brk: 1,   age: 1,    pen: 1,   lim: 1,    needle: 1,   reward: 1,   sellv: 1,    bug: 1,   autoBuy: true,  autoSell: true,  autoCrew: true,  fixed: 0, rate: 0, strikes: 0, lines: ['Il gioco come è pensato', 'Riordino, vendita e squadra automatici', 'Nessun rischio di fallimento'] },
+  difficile: { name: 'Difficile', col: '#ffb35b', coins: 600,  cost: 1.2,  wage: 1.25, brk: 1.5, age: 0.85, pen: 1.5, lim: 0.8,  needle: 1.2, reward: 1, sellv: 0.85, bug: 1.5, autoBuy: false, autoSell: false, autoCrew: true,  fixed: 1000, rate: 0.15, share: 0.15, strikes: 3, lines: ['Prezzi, stipendi e guasti più alti', 'Riordino barre e vendita a mano', 'Spese fisse ogni mese: tre mesi in rosso e la ditta chiude'] },
+  estrema:   { name: 'Estrema',   col: '#ff8a7a', coins: 400,  cost: 1.5,  wage: 1.5,  brk: 2.5, age: 0.7,  pen: 2,   lim: 0.65, needle: 1.5, reward: 1.1, sellv: 0.75, bug: 2.5, autoBuy: false, autoSell: false, autoCrew: false, fixed: 1800, rate: 0.25, share: 0.25, strikes: 2, lines: ['Poche monete, prezzi +50%, guasti ×2,5', 'Tutto a mano, anche la squadra', 'Spese fisse pesanti: due mesi in rosso e la ditta chiude'] },
+};
+let NEWDIFF = 'media'; // the difficulty of the game being started
+function dv(k) { try { return (DIFF[state.diff] || DIFF.media)[k]; } catch (_) { return DIFF.media[k]; } } // state may not exist yet while the page loads
+const mcfg = (k, t) => k === 'cost' ? Math.round(tune[k + t] * dv('cost')) : tune[k + t];
 const RECIPES = [
   { seq: 'T', name: 'Barra tagliata' }, { seq: 'TD', name: 'Distanziale forato' },
   { seq: 'TL', name: 'Perno tornito' }, { seq: 'TF', name: 'Piastra fresata' },
@@ -340,16 +354,16 @@ const hasKind = (b, k) => Object.values(b.grid).some(o => o.kind === k);
 
 const GOALS = [
   { text: 'Tocca gli scaffali del magazzino: barre e pezzi finiti stanno lì', done: () => !!state.storeSeen },
-  { text: 'Compra la Troncatrice e piazzala nel capannone', done: () => allMachines().length >= 1 },
+  { text: 'Compra la Troncatrice e piazzala nel capannone', nav: 'shop', done: () => allMachines().length >= 1 },
   { text: 'Costruiscila: montaggio e configurazione', done: () => built('T') },
   { text: 'Un operatore sulla Troncatrice (si siede da solo)', done: () => allMachines().some(m => m.op) },
   { text: 'Vendi i tuoi primi 5 pezzi', done: () => state.sold >= 5, prog: () => [state.sold, 5] },
   { text: `Livello ${CONFIG.unlockL.value}: un Tornio che lavora le Barre tagliate (Perno tornito)`, done: () => state.found.includes('TL'), prog: () => [Math.min(state.level, tune.unlockL), tune.unlockL] },
   { text: `Livello ${CONFIG.rackLvl.value}: piazza un Mini rack (Negozio > Rete)`, done: () => anyB(b => hasKind(b, 'rack')) },
-  { text: 'Ufficio > Acquisti: metti un materiale su "Auto"', done: () => anyB(b => Object.values(autoMatsOf(b)).some(Boolean)) },
+  { get text() { return dv('autoBuy') ? 'Ufficio > Acquisti: metti un materiale su "Auto"' : 'Ufficio > Acquisti: ordina le barre che ti servono (il riordino è a mano)'; }, nav: 'office', done: () => dv('autoBuy') ? anyB(b => Object.values(autoMatsOf(b)).some(Boolean)) : !!state.ordered },
   { text: 'Collega le macchine in rete: tocca il Rack e scegli quali', done: () => allMachines().some(m => m.netPct != null) },
-  { text: 'Costruisci la Fresatrice', done: () => built('F') },
-  { text: 'Scopri una ricetta con 3 macchine', done: () => state.found.some(s => s.length >= 3) },
+  { text: 'Costruisci la Fresatrice', nav: 'shop', done: () => built('F') },
+  { text: 'Scopri una ricetta con 3 macchine', nav: 'recipes', done: () => state.found.some(s => s.length >= 3) },
   { text: 'Capitolo 2: compra l\'officina di mattoni (Negozio > Sede)', done: () => anyB(b => b.stage >= 1) },
   { text: 'Potenzia un attrezzo', done: () => state.tools.W + state.tools.C + state.tools.Te > 3 },
   { text: 'Scopri 6 ricette', done: () => state.found.length >= 6, prog: () => [state.found.length, 6] },
@@ -374,7 +388,7 @@ function isU(b) { // a notch: some column or row of the bounding box has an outs
 let scene, state;
 const cam = { x: 0, y: 0, zoom: 1.75 };
 let ui = { buttons: [], named: {} };
-let confirmNew = 0;
+let confirmNew = 0, boardTab = 'media', boardFrom = 'title';
 const MAIN_KEY = 'fabbricaCNC_v9', TEST_KEY = 'fabbricaCNC_v9_prova'; let SAVE_KEY = MAIN_KEY; // the trial game keeps its own save
 
 function reset(world) { // world: the seed to keep (a loaded save's, or the one the title already started working out); none draws a new one
@@ -382,7 +396,7 @@ function reset(world) { // world: the seed to keep (a loaded save's, or the one 
   const ws = Number(params.get('world')) || (world !== undefined ? world : Math.floor(Date.now() % 900000) + 1); // the world seed is drawn once per new game and saved
   state = { worldSeed: ws,
     t: 0, score: 0, gained: '',
-    coins: tune.startCoins, xp: 0, level: 1, sold: 0, earned: 0,
+    coins: DIFF[NEWDIFF].coins, diff: NEWDIFF, runId: 0, assist: false, debt: 0, strikes: 0, wageShort: 0, lastMonth: 0, earnedAt: 0, lastCost: 0, xp: 0, level: 1, sold: 0, earned: 0,
     tools: { W: 1, C: 1, Te: 1 }, crew: [], found: [], goal: 0, nextId: 1, tokens: 0, perks: {},
     buildings: [], cur: null, entered: false, wcam: null,
     wtool: null, wplacing: null, wallDrag: null,
@@ -397,7 +411,7 @@ function reset(world) { // world: the seed to keep (a loaded save's, or the one 
 const shedSize = st => [tune['shed' + st + 'Cols'], tune['shed' + st + 'Rows']];
 function buyStage() { // a new, bigger site: it starts empty, the old one stays yours and keeps producing
   const st = TIER() + 1; if (st > 4) return;
-  const lvl = tune['shed' + st + 'Lvl'], cost = tune['shed' + st + 'Cost'];
+  const lvl = tune['shed' + st + 'Lvl'], cost = Math.round(tune['shed' + st + 'Cost'] * dv('cost'));
   if (state.level < lvl) return toast(`Serve il livello ${lvl}`, '#ffb35b');
   if (siteProgress() < 1) return toast(`La nuova sede è ancora in costruzione: ${daysTxt(siteDaysLeft())}`, '#ffb35b');
   if (state.coins < cost) return toast('Monete insufficienti', '#ffb35b');
@@ -438,7 +452,7 @@ function levelXp(L) { return L <= 1 ? 0 : Math.round(tune.xpBase * Math.pow(L - 
 function saveObject() { // everything that is kept of a game, as plain values
   return ({
     v: 9, worldSeed: state.worldSeed || 0, coins: state.coins, xp: state.xp, level: state.level, sold: state.sold, earned: state.earned,
-    tok5: true, jobs: state.jobs || null, jobsDone: state.jobsDone || 0, hired: state.hired || 0, skipLast: state.skipLast ?? null, ledger: state.ledger || null, seenRec: state.seenRec || [], howSeen: state.howSeen || [], tools: state.tools, guideHidden: !!state.guideHidden, tokens: state.tokens || 0, perks: state.perks || {}, crew: state.crew, found: state.found, t: state.t, siteStart: state.siteStart, goal: state.goal, nextId: state.nextId,
+    tok5: true, diff: state.diff || 'media', runId: state.runId || 0, assist: !!state.assist, debt: state.debt || 0, strikes: state.strikes || 0, wageShort: state.wageShort || 0, lastMonth: state.lastMonth || 0, earnedAt: state.earnedAt || 0, lastCost: state.lastCost || 0, ordered: !!state.ordered, daily: state.daily || null, jobs: state.jobs || null, jobsDone: state.jobsDone || 0, hired: state.hired || 0, skipLast: state.skipLast ?? null, ledger: state.ledger || null, seenRec: state.seenRec || [], howSeen: state.howSeen || [], tools: state.tools, guideHidden: !!state.guideHidden, tokens: state.tokens || 0, perks: state.perks || {}, crew: state.crew, found: state.found, t: state.t, siteStart: state.siteStart, goal: state.goal, nextId: state.nextId,
     entered: state.entered, cur: Math.max(0, state.buildings.indexOf(F)),
     buildings: state.buildings.map(b => ({
       id: b.id, name: b.name, tiles: [...b.cells], stage: b.stage, grown: b.grown, workers: b.workers.length,
@@ -543,7 +557,7 @@ function restoreFromNative() { // at start: what the page's storage lost (the sy
 }
 function storeSet(k, v) { nativeSet(k, v); try { localStorage.setItem(k, v); return true; } catch (_) { return false; /* storage blocked or full: play on */ } }
 const packedSave = () => wlEncode(saveObject()); // the game as the compact text it is kept in
-function save() { storeSet(SAVE_KEY, packedSave()); }
+function save() { if (state && state.failed) return; storeSet(SAVE_KEY, packedSave()); } // a closed company is never written back
 function saveOnHide() { if (SAVE_SCENES.indexOf(scene) >= 0 && state && !state.skip && state.buildings && state.buildings.length) save(); }
 function hasSave() { try { return !!localStorage.getItem(SAVE_KEY); } catch (_) { return false; } }
 const numOr = (v, def, lo, hi) => { v = Number(v); if (!isFinite(v)) return def; return Math.min(hi === undefined ? v : hi, Math.max(lo === undefined ? v : lo, v)); };
@@ -584,7 +598,8 @@ function loadFrom(raw) { // builds the game from one saved text; false (the game
   reset(d.worldSeed || 0); state.buildings = [];
   Object.assign(state, { coins: d.coins, xp: d.xp, level: d.level, sold: d.sold, earned: d.earned || 0, tools: d.tools, crew: d.crew || [], found: d.found, t: d.t || 0, siteStart: d.siteStart || 0, goal: d.goal, nextId: d.nextId, entered: !!d.entered, welcome: 0 });
   state.worldSeed = d.worldSeed || 0; setWorld(state.worldSeed); // the same world as when it was saved
-  state.guideHidden = !!d.guideHidden; state.jobs = d.jobs || null; state.jobsDone = d.jobsDone || 0; state.hired = d.hired || 0; state.skipLast = d.skipLast ?? null; state.ledger = d.ledger || null; if (state.ledger) state.ledger.last = state.coins; state.seenRec = d.seenRec || []; state.howSeen = d.howSeen || [];
+  state.diff = DIFF[d.diff] ? d.diff : 'media'; state.runId = d.runId || Date.now(); state.assist = !!d.assist; state.debt = d.debt || 0; state.strikes = d.strikes || 0; state.wageShort = d.wageShort || 0; state.lastMonth = d.lastMonth || 0; state.earnedAt = d.earnedAt || 0; state.lastCost = d.lastCost || 0; state.ordered = !!d.ordered; // saves from before the difficulties are on Media
+  state.guideHidden = !!d.guideHidden; state.daily = objOr(d.daily, null); state.jobs = d.jobs || null; state.jobsDone = d.jobsDone || 0; state.hired = d.hired || 0; state.skipLast = d.skipLast ?? null; state.ledger = d.ledger || null; if (state.ledger) state.ledger.last = state.coins; state.seenRec = d.seenRec || []; state.howSeen = d.howSeen || [];
   state.perks = d.perks || {}; state.tokens = d.tokens != null ? d.tokens : Math.max(0, (d.level || 1) - 1); // older saves: the tokens their levels would have given
   if (!d.tok5) state.tokens += Math.floor(state.level / 5); // the bonus token every fifth level, for saves older than it
   state.xp = Math.max(state.xp || 0, levelXp(state.level)); // the curve got steeper: an old save keeps its level
@@ -622,14 +637,16 @@ function openVideo() { // the short tutorial video over the game: a real page el
   wrap.id = 'videoBox';
   const v = document.createElement('video'); v.src = VIDEO_SRC; v.controls = true; v.autoplay = true; v.muted = true; v.playsInline = true; v.preload = 'auto'; v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', '');
   v.style.cssText = 'max-width:96vw;max-height:76vh;border-radius:12px;border:3px solid #f2c230;background:#000;';
-  const msg = el('div', 'min-height:24px;margin-top:10px;font-size:16px;color:#bfe3ff;text-align:center;', 'Guida di Workline Factory: dura 1 minuto');
+  const msg = el('div', 'min-height:24px;margin-top:10px;font-size:16px;color:#bfe3ff;text-align:center;', 'Guida di Workline Factory: circa 1 minuto e 45. Tocca un argomento per saltarci');
   v.addEventListener('error', () => { msg.textContent = 'Il video non si carica: puoi giocare lo stesso e riprovare dal menu'; msg.style.color = '#ffb3a8'; });
   v.addEventListener('ended', () => { msg.textContent = 'Fine della guida: chiudi per giocare'; msg.style.color = '#7ef0a0'; });
   const btnCss = 'min-height:48px;padding:0 22px;margin:8px 8px 0 0;border-radius:10px;border:2px solid #8a6a10;background:#f2c230;color:#2b2b2b;font:bold 17px ' + FONT + ';';
   const row = el('div', 'margin-top:4px;');
   const b1 = el('button', btnCss, 'Chiudi'); b1.onclick = closeVideo; row.appendChild(b1);
-  const b2 = el('button', btnCss.replace('#f2c230', '#e6e1d3'), 'Ricomincia'); b2.onclick = () => { try { v.currentTime = 0; v.play(); } catch (_) { /* the controls do it */ } msg.textContent = 'Guida di Workline Factory: dura 1 minuto'; msg.style.color = '#bfe3ff'; }; row.appendChild(b2);
-  wrap.appendChild(v); wrap.appendChild(msg); wrap.appendChild(row); document.body.appendChild(wrap);
+  const b2 = el('button', btnCss.replace('#f2c230', '#e6e1d3'), 'Ricomincia'); b2.onclick = () => { try { v.currentTime = 0; v.play(); } catch (_) { /* the controls do it */ } msg.textContent = 'Guida di Workline Factory: circa 1 minuto e 45. Tocca un argomento per saltarci'; msg.style.color = '#bfe3ff'; }; row.appendChild(b2);
+  const chap = el('div', 'display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-top:8px;max-width:96vw;'); // one tap per topic: the guide is long, so jump to what you need
+  [['Inizio', 0.1], ['Magazzino', 12.1], ['Negozio', 20.5], ['Ufficio', 48.2], ['Ricettario', 66.9], ['Schema', 83], ['Squadra', 93.8]].forEach(([n, at]) => { const c = el('button', 'min-height:44px;padding:0 14px;border-radius:10px;border:2px solid #5bc7ff;background:#1b2a3a;color:#e6e1d3;font:bold 15px ' + FONT + ';', n); c.onclick = () => { try { v.currentTime = at; v.play(); } catch (_) { /* the controls do it */ } }; chap.appendChild(c); });
+  wrap.appendChild(v); wrap.appendChild(chap); wrap.appendChild(msg); wrap.appendChild(row); document.body.appendChild(wrap);
   try { const pr = v.play(); if (pr && pr.catch) pr.catch(() => { msg.textContent = 'Tocca play per vedere la guida'; }); } catch (_) { /* the controls start it */ }
 }
 function openSaveBox() { // a window over the game (real page buttons, so the phone allows copy and paste): the save as text to copy, or a pasted one to load
@@ -1905,7 +1922,8 @@ const NAMES = ['Marco', 'Luca', 'Giulia', 'Sara', 'Paolo', 'Elena', 'Davide', 'C
 function newItem(mat = 'acc') { return { ops: '', qs: [], mat }; }
 const opsTotal = () => Math.floor(tune.opsBase + (state.level - 1) * tune.opsPerLvl) + (state.hired || 0); // the crew the levels bring, plus the people you hired
 const staffRoom = () => state.buildings.reduce((n, b) => n + staffCap(b), 0); // places in all your sites
-const wage = () => tune.wageBase + tune.wagePerLvl * state.level; // monthly pay of one hired person, by your level
+const crewAuto = b => dv('autoCrew') && b.autoCrew !== false;
+const wage = () => Math.round((tune.wageBase + tune.wagePerLvl * state.level) * dv('wage')); // monthly pay of one hired person, by your level
 function hireOne(b) { // a new person on a monthly wage, who joins the site you are looking at if it has room
   if (state.crew.length >= staffRoom()) return toast('Tutte le sedi sono al completo: compra una sede più grande per assumere ancora', '#ffb35b');
   state.hired = (state.hired || 0) + 1; crewSync();
@@ -1920,7 +1938,7 @@ function fireOne(b) { // the last hired person goes, preferably one with nothing
 }
 function payWages() { // once a month the hired people are paid
   const n = state.crew.filter(c => c.hired).length; if (!n) return;
-  const due = n * wage(), paid = Math.min(due, Math.max(0, state.coins)); state.coins -= paid; book(null, 'wages', paid);
+  const due = n * wage(), paid = Math.min(due, Math.max(0, state.coins)); state.coins -= paid; book(null, 'wages', paid); state.wageShort = due - paid;
   if (paid < due) toast(`Stipendi: mancano ${fmt(due - paid)} monete! Guadagna di più o licenzia qualcuno nella Squadra`, '#ff8a7a');
   else if (!state.skip) toast(`Stipendi del mese: ${n} ${n === 1 ? 'assunto' : 'assunti'}, -${fmt(due)} monete`, '#ffe08a');
   events.push({ type: 'wages', n, due });
@@ -2129,7 +2147,7 @@ function updateFactory(dt) {
 }
 function sell(it, crate) {
   const mat = it.mat || 'acc', rec = recipeOf(it.ops, mat), q = it.qs.length ? avg(it.qs) : 0, key = pieceKey(it.ops, mat);
-  const v = Math.max(1, Math.round(recipeVal(it.ops, mat) * (tune.qualityBase + q)));
+  const v = Math.max(1, Math.round(recipeVal(it.ops, mat) * (tune.qualityBase + q) * dv('sellv')));
   const forJob = jobDeliver(it);
   const asked = jobsOf().offers.some(o => !o.locked && jobKey(o) === key && storedAll(key) < o.qty); // a waiting request wants it: keep it, accepting will deliver at once
   if (forJob) { // it counts for the job in progress, which pays when it is finished: this piece is not also sold
@@ -2137,7 +2155,7 @@ function sell(it, crate) {
     state.floats.push({ wx: x, wy: y, txt: '+1 alla commessa', col: '#ffd36a', life: 1.4, b: F.id });
     discover(rec, mat); return;
   }
-  if (storeOf(F) && (F.keep[key] || asked) && storePut(F, key, v)) { // set aside in the warehouse instead of sold
+  if (storeOf(F) && (F.keep[key] || asked || !dv('autoSell')) && storePut(F, key, v)) { // set aside in the warehouse instead of sold
     crate.bump = 1; const [x, y] = iso(crate.c + 0.5, crate.r + 0.5, 72);
     state.floats.push({ wx: x, wy: y, txt: '+1 in magazzino', col: '#bfe3ff', life: 1.4, b: F.id });
     discover(rec, mat); return;
@@ -2177,8 +2195,8 @@ const magSpeedE = () => tune.magSpeed * (PK('mag1') ? 1.25 : 1) * (PK('mag2') ? 
 const barCostE = () => Math.max(0, Math.round(tune.barCost * (PK('buy') ? 0.6 : 1) * (PK('fleet') ? 0.8 : 1) * 100) / 100);
 const deliveryE = () => tune.deliveryHours * (PK('fast') ? 0.5 : 1) * (PK('fleet') ? 0.6 : 1);
 const barsPerCellE = () => Math.round(tune.barsPerCell * (PK('shelf') ? 1.5 : 1) * (PK('shelf2') ? 1.5 : 1));
-const breakE = () => tune.breakBase * (PK('care1') ? 0.6 : 1) * (PK('care2') ? 0.6 : 1) * (PK('care3') ? 0.5 : 1);
-const maxAgeE = () => Math.round(tune.maxAge * (PK('age') ? 1.5 : 1) * (PK('age2') ? 1.5 : 1));
+const breakE = () => tune.breakBase * dv('brk') * (PK('care1') ? 0.6 : 1) * (PK('care2') ? 0.6 : 1) * (PK('care3') ? 0.5 : 1);
+const maxAgeE = () => Math.round(tune.maxAge * dv('age') * (PK('age') ? 1.5 : 1) * (PK('age2') ? 1.5 : 1));
 const netPerk = () => (PK('net') ? 0.05 : 0) + (PK('net2') ? 0.05 : 0);
 const MK_T = [1, 0.78, 0.62, 0.48, 0.34], MK_Q = [0, 0.1, 0.2, 0.32, 0.46], MK_COST = [1, 2, 3.5, 6, 10], MK_NAME = ['', ' Mk II', ' Mk III', ' Mk IV', ' Mk V'];
 const mkOf = m => Math.max(1, Math.min(5, m.mk || 1));
@@ -2400,7 +2418,7 @@ function checkGoals() {
     addXp(xp); sfx.ding(); events.push({ type: 'goal', n }); save();
   }
 }
-function showBanner(title, sub, col) { if (state.skip) return; state.banner = { title, sub, col, life: 3.2 }; }
+function showBanner(title, sub, col, force) { if (state.skip && !force) return; state.banner = { title, sub, col, life: 3.2 }; }
 function toast(msg, col = '#fff') { // short messages come one at a time: the same words again only renew the one waiting; at most three wait, the oldest waiting one goes first
   const same = state.toasts.find(tt => tt.msg === msg); if (same) { same.life = Math.max(same.life, 2.4); return; }
   state.toasts.push({ msg, col, life: 2.4 }); if (state.toasts.length > 3) state.toasts.splice(1, 1);
@@ -2575,7 +2593,7 @@ function startBuild(m, recal = false, net = false, repair = false) {
   state.mg = { m, phase: repair ? 0 : net ? 1 : recal ? 2 : (m.phase === 0 ? 0 : 2), step: 'intro', recal, repair };
 }
 function mgPct(mg) {
-  const e = mg.elapsed + mg.pen, lim = mg.par * tune.limitMult;
+  const e = mg.elapsed + mg.pen, lim = mg.par * (tune.limitMult * dv('lim'));
   if (e <= mg.par) return 100;
   return Math.max(tune.pctFloor, Math.round(100 - (100 - tune.pctFloor) * (e - mg.par) / (lim - mg.par)));
 }
@@ -2608,7 +2626,7 @@ function beginPhase() {
   } else {
     const n = mcfg('dials', t), z = zoneAt(state.tools.Te);
     mg.dials = Array.from({ length: n }, () => ({ z0: 0.1 + rng() * (0.8 - z), z, locked: false, at: 0 }));
-    mg.cur = 0; mg.ph = rng() * 6; mg.speed = needleAt(state.tools.Te);
+    mg.cur = 0; mg.ph = rng() * 6; mg.speed = needleAt(state.tools.Te) * dv('needle') * (ACC.slow ? 0.5 : 1);
     mg.par = n * tune.parDial;
   }
   sfx.click();
@@ -2636,7 +2654,7 @@ function netExtend(c, r) { // one cell: back along the cable, or forward to a fr
   if (c < 0 || r < 0 || c >= mg.gc || r >= mg.gr) return false;
   if (mg.grid[r][c]) { // bumping an obstacle costs a little, once per obstacle for as long as the cable head stays where it is
     const k = c + ',' + r, seen = mg.bumped || (mg.bumped = new Set());
-    if (!seen.has(k)) { seen.add(k); mg.pen += tune.mgPenalty * 0.25; mg.flash = 0.25; sfx.wrong(); }
+    if (!seen.has(k)) { seen.add(k); mg.pen += pen(tune.mgPenalty) * 0.25; mg.flash = 0.25; sfx.wrong(); }
     return false;
   }
   mg.bumped = null; path.push([c, r]); sfx.cable();
@@ -2814,7 +2832,7 @@ function drawBugGame(t) {
     howButton(mg);
     rrect(x + 40, y + 90, 180, 180, 16, '#14202c'); drawBug(x + 130, y + 180, -0.4, t * 10, 3);
     text('La rete è piena di BUG!', x + 250, y + 110, 22, '#ff8a7a', 'left');
-    wrapText(`Sullo schema dei collegamenti corrono dei BUG veri: toccali per schiacciarli tutti. Si spostano lungo i cavi, inseguili! Un tocco a vuoto costa ${(tune.mgPenalty * 0.3).toFixed(1)} s. Finché la rete è sporca le macchine in rete non danno il loro bonus.`, x + 250, y + 150, w - 300, 18, '#e6e1d3', 26);
+    wrapText(`Sullo schema dei collegamenti corrono dei BUG veri: toccali per schiacciarli tutti. Si spostano lungo i cavi, inseguili! Un tocco a vuoto costa ${(pen(tune.mgPenalty) * 0.3).toFixed(1)} s. Finché la rete è sporca le macchine in rete non danno il loro bonus.`, x + 250, y + 150, w - 300, 18, '#e6e1d3', 26);
     const n = Math.round(tune.bugBase + tune.bugPerMach * b.machines.filter(m => m.netPct != null).slice(0, 10).length);
     text(`${n} BUG · tempo ottimo ${(n * tune.parBug).toFixed(1)} s = 100%`, x + 250, y + 300, 16, '#7ef0a0', 'left');
     text(crewIn(b, 'it').length ? 'Il tuo Informatico tiene la rete più pulita: i BUG arrivano più di rado.' : 'Un Informatico nella sede dimezza i guasti di rete.', x + 250, y + 330, 15, '#b9c4ce', 'left');
@@ -2831,7 +2849,7 @@ function drawBugGame(t) {
     button('Fatto', x + w / 2 - 150, y + h - 110, 300, 70, afterResult, { name: 'next', size: 24, color: '#7ef0a0' });
     return;
   }
-  const pct = mgPct(mg), e = mg.elapsed + mg.pen, lim = mg.par * tune.limitMult;
+  const pct = mgPct(mg), e = mg.elapsed + mg.pen, lim = mg.par * (tune.limitMult * dv('lim'));
   rrect(x + 160, y + 78, w - 320, 22, 11, '#1b2229');
   rrect(x + 160, y + 78, Math.max(22, (w - 320) * Math.min(1, e / lim)), 22, 11, e <= mg.par ? '#4fdc7a' : '#f2c230');
   ctx.fillStyle = '#fff'; ctx.fillRect(x + 160 + (w - 320) * mg.par / lim - 1, y + 74, 3, 30);
@@ -2841,7 +2859,7 @@ function drawBugGame(t) {
   rrect(bx, by, bw, bh, 12, '#163049', '#5bc7ff', 2);
   ctx.strokeStyle = 'rgba(91,199,255,0.12)'; ctx.lineWidth = 1; for (let gx = bx + 24; gx < bx + bw; gx += 24) { ctx.beginPath(); ctx.moveTo(gx, by + 2); ctx.lineTo(gx, by + bh - 2); ctx.stroke(); } for (let gy = by + 24; gy < by + bh; gy += 24) { ctx.beginPath(); ctx.moveTo(bx + 2, gy); ctx.lineTo(bx + bw - 2, gy); ctx.stroke(); }
   text(`BUG rimasti: ${mg.left}`, bx + bw - 16, by + 18, 15, '#ffb3a8', 'right');
-  btn(bx, by, bw, bh, () => { mg.pen += tune.mgPenalty * 0.3; mg.flash = 0.2; sfx.wrong(); }, 'bugMiss');
+  btn(bx, by, bw, bh, () => { mg.pen += pen(tune.mgPenalty) * 0.3; mg.flash = 0.2; sfx.wrong(); }, 'bugMiss');
   const dirty = new Set(mg.bugs.filter(g => g.alive).map(g => g.e));
   mg.edges.forEach(([a, c], i) => { const A = mg.nodes[a], C = mg.nodes[c]; line([A.x, A.y], [C.x, C.y], '#0c1a28', 9); line([A.x, A.y], [C.x, C.y], dirty.has(i) ? '#e0604f' : '#5bc7ff', 4); });
   for (const sp of mg.splats) { ctx.fillStyle = 'rgba(126,200,60,0.7)'; ctx.beginPath(); ctx.ellipse(sp.x, sp.y, 14, 9, sp.r, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = 'rgba(40,20,10,0.8)'; ctx.fillRect(sp.x - 4, sp.y - 2, 8, 4); }
@@ -3065,7 +3083,7 @@ function updateMinigame(dt) {
   const mg = state.mg;
   mg.flash = Math.max(0, (mg.flash || 0) - dt);
   if (mg.step === 'intro' && howNeeded(mg)) { mg.step = 'how'; return; } // the lesson comes first, even before a key
-  if (mg.step === 'how') { if (pressed('Enter')) { mg.step = 'intro'; state.howSeen = state.howSeen || []; if (!state.howSeen.includes(mg.phase)) state.howSeen.push(mg.phase); save(); } return; }
+  if (mg.step === 'how') { if (pressed('Enter')) howDone(mg, mg.phase); return; }
   if (mg.step === 'intro' && (pressed('Enter') || pressed('Space'))) { if (needsRack(mg)) placeRackFromMg(); else beginPhase(); return; }
   if (mg.step === 'result' && (pressed('Enter') || pressed('Space'))) { afterResult(); return; }
   if (mg.step !== 'play') return;
@@ -3093,7 +3111,7 @@ function updateMinigame(dt) {
 function tapBolt(i) {
   const mg = state.mg; if (!mg || mg.step !== 'play' || !mg.bolts) return;
   const b = mg.bolts[i]; if (!b || b.turns >= mg.need) return;
-  if (i !== mg.next) { mg.pen += tune.mgPenalty; mg.flash = 0.3; mg.wrong = i; sfx.wrong(); return; }
+  if (i !== mg.next) { mg.pen += pen(tune.mgPenalty); mg.flash = 0.3; mg.wrong = i; sfx.wrong(); return; }
   b.turns++; b.spin = 1; b.ang += Math.PI / 3;
   if (b.turns >= mg.need) { mg.next++; sfx.boltDone(); if (mg.next >= mg.bolts.length) finishPhase(); }
   else sfx.bolt();
@@ -3112,7 +3130,7 @@ function stopNeedle(at) {
   if (v >= d.z0 - g && v <= d.z0 + d.z + g) {
     d.locked = true; sfx.lock(); mg.cur++;
     if (mg.cur >= mg.dials.length) finishPhase(); else mg.ph = rng() * 6;
-  } else { mg.pen += tune.mgPenalty; mg.flash = 0.3; sfx.wrong(); }
+  } else { mg.pen += pen(tune.mgPenalty); mg.flash = 0.3; sfx.wrong(); }
 }
 
 // ---- UI widgets (screen space) ------------------------------------------------------------
@@ -3258,6 +3276,7 @@ function drawHUD(t) { // top: money · time · level and goal; bottom: one bar o
   const fr = maxed ? 1 : Math.max(0, Math.min(1, (state.xp - cur) / Math.max(1, nxt - cur)));
   if (fr > 0) rrect(LX + 72, 46, Math.max(16, 182 * fr), 16, 8, '#5bc7ff');
   text(maxed ? `${fmt(state.xp)} XP` : `${fmt(state.xp - cur)} / ${fmt(nxt - cur)} XP`, LX + 163, 55, 13, '#fff');
+  drawDailyChip(t, LX); drawDebtChip(LX);
   drawGoalChip(t, LX);
   if (!F) return drawWorldHUDBottom(t);
   /* the city shows no hint line: the camera is fixed on the factories and a name is enough */
@@ -3265,8 +3284,9 @@ function drawHUD(t) { // top: money · time · level and goal; bottom: one bar o
 }
 const BAR_H = 100;
 function barButton(x, y, w, h, label, key, icon, fn, name, o = {}) { // one square button of the bottom bar: icon, label, key
-  const T = HT(), on = !!o.on, hot = !!o.hot;
+  const T = HT(), on = !!o.on, hot = !!o.hot, gl = GOALS[state.goal], nudge = !!(gl && gl.nav && gl.nav === name && !state.panel && !state.mg && !state.placing); // the next thing to touch pulses
   rrect(x, y + 3, w, h, 12, 'rgba(0,0,0,0.35)');
+  if (nudge) { const k = 0.5 + 0.5 * Math.sin(performance.now() / 160); rrect(x - 5, y - 5, w + 10, h + 10, 16, null, `rgba(126,240,160,${0.45 + 0.5 * k})`, 4); }
   rrect(x, y, w, h, 12, on ? T.accent : hot ? '#f2c230' : T.btn, on ? '#2b2b2b' : '#1b1b1b', on ? 3 : 2);
   ctx.save(); icon(x + w / 2, y + h * 0.42); ctx.restore();
   text(label, x + w / 2, y + h - 13, 14, T.btnText);
@@ -3369,6 +3389,7 @@ function drawGoalChip(t, LX) { // a small button under the level; tap it to read
   rrect(LX, y, 270, 34, 10, open ? '#3e6b4a' : HT().panel, fresh ? `rgba(126,240,160,${0.5 + pulse * 0.5})` : '#7ef0a0', fresh ? 3 : 2);
   poly([[LX + 20, y + 7], [LX + 24, y + 14], [LX + 32, y + 15], [LX + 26, y + 21], [LX + 28, y + 28], [LX + 20, y + 24], [LX + 12, y + 28], [LX + 14, y + 21], [LX + 8, y + 15], [LX + 16, y + 14]], '#f2c230', '#7a5a10', 1);
   text(g ? 'Obiettivo' : 'Obiettivi completati', LX + 42, y + 17, 15, '#fff', 'left');
+  if (prog && prog[1] > 0) { const f = Math.min(1, Math.max(0, prog[0] / prog[1])); rrect(LX + 10, y + 27, 250, 4, 2, 'rgba(0,0,0,0.35)'); if (f > 0) rrect(LX + 10, y + 27, Math.max(4, 250 * f), 4, 2, '#7ef0a0'); } // how far along the goal is, without opening it
   if (prog) text(`${Math.min(prog[0], prog[1])}/${prog[1]}`, LX + 222, y + 17, 14, '#7ef0a0', 'right');
   poly(open ? [[LX + 240, y + 21], [LX + 256, y + 21], [LX + 248, y + 12]] : [[LX + 240, y + 13], [LX + 256, y + 13], [LX + 248, y + 22]], '#7ef0a0');
   btn(LX, y, 270, 34, () => { state.goalOpen = !state.goalOpen; state.goalSeen = state.goal; sfx.click(); }, 'goalChip');
@@ -3456,7 +3477,7 @@ function drawShop(t) {
   } else {
     for (let st = 1; st <= 4; st++) {
       const i = st - 1, x = P.x + 26 + i * 254, y = P.y + 136, w = 240, h = 410;
-      const [C, R] = shedSize(st), [pC, pR] = shedSize(st - 1), lvl = tune['shed' + st + 'Lvl'], cost = tune['shed' + st + 'Cost'];
+      const [C, R] = shedSize(st), [pC, pR] = shedSize(st - 1), lvl = tune['shed' + st + 'Lvl'], cost = Math.round(tune['shed' + st + 'Cost'] * dv('cost'));
       const done = TIER() >= st, next = TIER() === st - 1;
       rrect(x, y, w, h, 14, done || next ? HT().card : '#3a2416', done ? '#7ef0a0' : next ? '#5bc7ff' : '#59626b', 2);
       const sc = Math.min(0.42, 200 / ((C + R) * 32)); ctx.save(); ctx.translate(x + w / 2 - (C - R) * 16 * sc, y + 40); ctx.scale(sc, sc); // the new floor against the old one
@@ -3512,8 +3533,8 @@ function drawCrewPhone(t, vb, P) { // phone: the people three rows by two column
   scrollText(`Operatori ${count('mach')} · Magazzinieri ${count('mag')} · Informatici ${count('it')}${jobOpen('tech') ? ` · Tecnici ${count('tech')}` : ''} · Liberi ${count('none')}`, x0 + w0 / 2, y + 12, w0, T2, '#fff');
   scrollText(needs.length ? needs[0] : 'Ogni lavoro ha qualcuno: tutto in ordine', x0 + w0 / 2, y + 12 + T2 + 8, w0, T2, needs.length ? '#ff8a7a' : '#7ef0a0');
   y += 2 * T2 + 22;
-  const room = cap - list.length, idleHere = list.some(cw => cw.job === 'none') && crewNeedFor(vb), on = vb.autoCrew !== false;
-  button(on ? 'Automatica: SÌ' : 'Automatica: NO', x0, y, 250, bh, () => { vb.autoCrew = !on; if (!on) organizeCrew(vb); else toast(`Squadra di ${vb.name} a mano`, '#ffe08a'); sfx.click(); save(); }, { color: on ? '#7ef0a0' : '#e6e1d3', size: PTXT(11), name: 'organize' });
+  const room = cap - list.length, idleHere = list.some(cw => cw.job === 'none') && crewNeedFor(vb), on = crewAuto(vb);
+  button(on ? 'Automatica: SÌ' : dv('autoCrew') ? 'Automatica: NO' : `A mano · ${(DIFF[state.diff] || DIFF.media).name}`, x0, y, 250, bh, () => { if (!dv('autoCrew')) return toast('In questa difficoltà la squadra si organizza a mano', '#ffb35b'); vb.autoCrew = !on; if (!on) organizeCrew(vb); else toast(`Squadra di ${vb.name} a mano`, '#ffe08a'); sfx.click(); save(); }, { color: on ? '#7ef0a0' : '#e6e1d3', size: PTXT(11), name: 'organize', enabled: dv('autoCrew') });
   if (state.buildings.length > 1 || wait.length || idleHere) button(room > 0 ? `Chiama personale qui (+${room})` : idleHere ? 'Metti al lavoro i liberi' : 'Sede al completo', x0 + 258, y, 400, bh, () => callCrew(vb), { enabled: room > 0 || !!idleHere, size: PTXT(11), color: '#7ef0a0', name: 'callCrew' });
   const per = 6, pages = Math.max(1, Math.ceil(list.length / per)); state.crewPage = Math.min(state.crewPage || 0, pages - 1);
   if (pages > 1) { button('<', x0 + w0 - 330, y, 90, bh, () => { state.crewPage = (state.crewPage + pages - 1) % pages; sfx.click(); }, { size: 36, name: 'crewPrev' }); text(`${state.crewPage + 1}/${pages}`, x0 + w0 - 195, y + bh / 2, T1, '#e6e1d3'); button('>', x0 + w0 - 90, y, 90, bh, () => { state.crewPage = (state.crewPage + 1) % pages; sfx.click(); }, { size: 36, name: 'crewNext' }); }
@@ -3556,7 +3577,7 @@ function drawCrew(t) { // the crew, site by site: tabs for every site, a job for
   text(needs.length ? needs[0] : 'Ogni lavoro ha qualcuno: tutto in ordine', P.x + 24, P.y + 160, 13, needs.length ? '#ff8a7a' : '#7ef0a0', 'left');
   const room = cap - list.length;
   const idleHere = list.some(cw => cw.job === 'none') && crewNeedFor(vb);
-  { const on = vb.autoCrew !== false; button(on ? 'Automatica: SÌ' : 'Automatica: NO', P.x + P.w - 476, P.y + 132, 180, 40, () => { vb.autoCrew = !on; if (!on) organizeCrew(vb); else toast(`Squadra di ${vb.name} a mano`, '#ffe08a'); sfx.click(); save(); }, { color: on ? '#7ef0a0' : '#e6e1d3', size: 14, name: 'organize' }); }
+  { const on = crewAuto(vb); button(on ? 'Automatica: SÌ' : dv('autoCrew') ? 'Automatica: NO' : `A mano · ${(DIFF[state.diff] || DIFF.media).name}`, P.x + P.w - 476, P.y + 132, 180, 40, () => { if (!dv('autoCrew')) return toast('In questa difficoltà la squadra si organizza a mano', '#ffb35b'); vb.autoCrew = !on; if (!on) organizeCrew(vb); else toast(`Squadra di ${vb.name} a mano`, '#ffe08a'); sfx.click(); save(); }, { color: on ? '#7ef0a0' : '#e6e1d3', size: 14, name: 'organize', enabled: dv('autoCrew') }); }
   if (state.buildings.length > 1 || wait.length || idleHere) button(room > 0 ? `Chiama personale qui (+${room})` : idleHere ? 'Metti al lavoro i liberi' : 'Sede al completo', P.x + P.w - 284, P.y + 132, 260, 40, () => callCrew(vb), { enabled: room > 0 || !!idleHere, size: 14, color: '#7ef0a0', name: 'callCrew' });
   if (wait.length) text(`${wait.length} ${wait.length === 1 ? 'persona aspetta' : 'persone aspettano'} un posto`, P.x + P.w - 284, P.y + 182, 12, '#ffe08a', 'left');
   { // hiring: up to every place in your sites, each on a monthly wage that grows with your level
@@ -3835,7 +3856,12 @@ function drawRecipes(t) {
     btn(x, P.y + 74, 194, 40, () => { state.recPage = m.id; sfx.click(); }, 'rec_' + m.id);
   });
   text(pg === 'acc' ? 'L\'ordine delle macchine sulla linea decide il pezzo. Prova combinazioni diverse!' : `Pezzi che esistono solo in ${matOf(pg).name.toLowerCase()}: metti un Banco barre su questo materiale e prova le sequenze.`, P.x + P.w / 2, P.y + 132, 15, '#cfd6dd');
-  list.forEach((rc, i) => {
+  // only what matters now: pieces made, pieces seen in a request, and the ones the factory could try; the far ones fold into one line
+  const isKnown = rc => state.found.includes(recipeKey(rc)) || (state.seenRec || []).includes(recipeKey(rc));
+  const isNear = rc => rc.seq.split('').every(ch => state.level >= (mcfg('unlock', ch) || 1)) && ((rc.mat || 'acc') === 'acc' || matOpen(matOf(rc.mat)));
+  const shownList = list.filter(rc => isKnown(rc) || isNear(rc)), hidden = list.length - shownList.length;
+  if (hidden > 0) text(`+ ${hidden} ricette da scoprire con macchine e materiali di livello più alto`, P.x + P.w / 2, P.y + P.h - 22, 14, '#9aa5ae');
+  shownList.forEach((rc, i) => {
     const col = i % 2, row = Math.floor(i / 2), x = P.x + 26 + col * 510, y = P.y + 152 + row * 54;
     const known = state.found.includes(recipeKey(rc)), seen = !known && (state.seenRec || []).includes(recipeKey(rc)), mat = rc.mat || 'acc';
     rrect(x, y, 494, 48, 10, known ? HT().card : '#3a2416', known ? matOf(mat).col : '#3a4148', 2);
@@ -3918,6 +3944,7 @@ function drawMachinePanel(t) {
   B.forEach(([lab, fn, col, nm], i) => button(lab, P.x + 24 + i * (bw + 10), P.y + (m.broken ? 474 : 404), bw, 58, fn, { color: col, name: nm, size: lab.length > 12 ? 14 : 16, enabled: !(nm === 'net' && state.level < tune.rackLvl) }));
 }
 // ---- how-to: a short animated lesson for each minigame, shown the first time and again from the "?" at the top right of the minigame window
+function howDone(mg, k) { state.howSeen = state.howSeen || []; if (!state.howSeen.includes(k)) state.howSeen.push(k); save(); sfx.click(); if (needsRack(mg)) mg.step = 'intro'; else beginPhase(); } // the lesson was read: start the game at once (the old second screen only repeated it)
 function howNeeded(mg) { return !(state.howSeen || []).includes(mg.phase); } // this kind of minigame has never been explained yet
 function howButton(mg) { // the "?" at the top right of the window, before starting: watch the lesson again
   const { x, y, w } = MG; button('?', x + w - 62, y + 9, 46, 40, () => { mg.step = 'how'; mg.howT0 = performance.now() / 1000; sfx.click(); }, { name: 'howAgain', size: 24, color: '#5bc7ff' });
@@ -3931,10 +3958,10 @@ function drawFinger(x, y, down) { // a pointing hand, its fingertip on (x, y); p
   rrect(-7, 0, 14, 30, 7, '#fff3e6'); ctx.restore();
 }
 const HOW_STEPS = [
-  () => ['Tocca il bullone con il numero 1.', `Continua a toccarlo: ogni tocco è un giro di chiave, ${boltTurnsAt(state.tools.W) === 1 ? 'con la tua chiave ne basta 1' : 'ne servono ' + boltTurnsAt(state.tools.W)} (l'anello giallo si riempie).`, `Poi il 2, il 3... L'ordine sbagliato costa ${tune.mgPenalty.toFixed(0)} s.`],
+  () => ['Tocca il bullone con il numero 1.', `Continua a toccarlo: ogni tocco è un giro di chiave, ${boltTurnsAt(state.tools.W) === 1 ? 'con la tua chiave ne basta 1' : 'ne servono ' + boltTurnsAt(state.tools.W)} (l'anello giallo si riempie).`, `Poi il 2, il 3... L'ordine sbagliato costa ${pen(tune.mgPenalty).toFixed(0)} s.`],
   () => ['Appoggia il dito sul cavo che esce dal RACK, a sinistra.', 'Trascinalo fino alla macchina girando intorno a pilastri, pallet e macchie d\'olio.', `Arrivato, tocca Crimpa! ${crimpTapsAt(state.tools.C) === 1 ? 'una volta' : crimpTapsAt(state.tools.C) + ' volte'} per chiudere il connettore.`],
-  () => ['L\'ago corre avanti e indietro sul quadrante.', 'Tocca lo schermo (o premi Spazio) quando è nella zona verde.', `Fuori dal verde costa ${tune.mgPenalty.toFixed(0)} s. Poi tocca al quadrante dopo.`],
-  () => ['I BUG corrono lungo i cavi della rete.', 'Toccali per schiacciarli tutti, anche se scappano.', `Un tocco a vuoto costa ${(tune.mgPenalty * 0.3).toFixed(1)} s.`],
+  () => ['L\'ago corre avanti e indietro sul quadrante.', 'Tocca lo schermo (o premi Spazio) quando è nella zona verde.', `Fuori dal verde costa ${pen(tune.mgPenalty).toFixed(0)} s. Poi tocca al quadrante dopo.`],
+  () => ['I BUG corrono lungo i cavi della rete.', 'Toccali per schiacciarli tutti, anche se scappano.', `Un tocco a vuoto costa ${(pen(tune.mgPenalty) * 0.3).toFixed(1)} s.`],
 ];
 const HOW_TITLE = ['Montaggio: i bulloni', 'Rete: il cavo', 'Configurazione: i quadranti', 'Rete: caccia ai BUG'];
 function drawHowTo(mg, t) { // inside the minigame window: a looping demo on the left, the three steps on the right, then "Ho capito"
@@ -3982,7 +4009,7 @@ function drawHowTo(mg, t) { // inside the minigame window: a looping demo on the
     else if (u < 5.6) { const v = u - 2.6; at = sweep(v + 0.3); if (v > 0.9) { at = sweep(1.2); verdict = 'bad'; press = v < 1.1; } }
     else at = sweep(u);
     const a = Math.PI + at * Math.PI; line([cx, cy], [cx + Math.cos(a) * (R - 10), cy + Math.sin(a) * (R - 10)], verdict === 'ok' ? '#2f8a4a' : '#d8433a', 5); rrect(cx - 8, cy - 8, 16, 16, 4, '#2b3138');
-    if (verdict === 'ok') textO('OK!', cx, cy + 50, 30, '#7ef0a0'); if (verdict === 'bad') { ctx.fillStyle = 'rgba(216,67,58,0.25)'; ctx.fillRect(dx, dy, dw, dh); textO(`+${tune.mgPenalty.toFixed(0)} s`, cx, cy + 50, 30, '#ff8a7a'); }
+    if (verdict === 'ok') textO('OK!', cx, cy + 50, 30, '#7ef0a0'); if (verdict === 'bad') { ctx.fillStyle = 'rgba(216,67,58,0.25)'; ctx.fillRect(dx, dy, dw, dh); textO(`+${pen(tune.mgPenalty).toFixed(0)} s`, cx, cy + 50, 30, '#ff8a7a'); }
     drawFinger(cx + 120, cy + 70, press); step = u < 1.7 ? 0 : u < 2.6 ? 1 : 2;
   } else { // bugs running along the wires, two squashed
     const P = 6, u = T % P, wires = [[dy + 90, 0], [dy + 170, 1.3], [dy + 250, 2.1]];
@@ -3999,7 +4026,7 @@ function drawHowTo(mg, t) { // inside the minigame window: a looping demo on the
     rrect(sx + 12, yy + 28, 36, 36, 18, on ? '#f2c230' : '#59626b'); text(String(i + 1), sx + 30, yy + 47, 20, '#2b2b2b');
     wrapText(s, sx + 62, yy + 24, sw - 74, 16, on ? '#fff' : '#cfd6dd', 22); });
   text('Più sei veloce, più alta è la percentuale.', sx + sw / 2, dy + dh - 4, 15, '#7ef0a0');
-  button('Ho capito', x + w - 260, y + h - 92, 220, 64, () => { mg.step = 'intro'; state.howSeen = state.howSeen || []; if (!state.howSeen.includes(k)) state.howSeen.push(k); save(); sfx.click(); }, { name: 'howOk', size: 24, color: '#7ef0a0' });
+  button(needsRack(mg) ? 'Ho capito' : 'Ho capito: inizia', x + w - 300, y + h - 92, 260, 64, () => howDone(mg, k), { name: 'howOk', size: 22, color: '#7ef0a0' }); // one tap: the lesson is marked as seen and the game starts, unless a rack must be placed first
 }
 function drawMinigame(t) {
   if (state.mg.bug) return drawBugGame(t);
@@ -4021,9 +4048,9 @@ function drawMinigame(t) {
     rrect(x + 40, y + 90, 180, 180, 16, '#3a2416'); toolIcon(tl.key, x + 130, y + 180, 3.2);
     text(`${tl.name} · liv. ${tlv}`, x + 250, y + 110, 20, '#f2c230', 'left');
     const how = [
-      `Tocca i bulloni nell'ordine dei numeri (1, 2, 3...). Ogni bullone richiede ${boltTurnsAt(tlv)} giri di chiave. Un bullone sbagliato costa ${tune.mgPenalty.toFixed(0)} s.`,
+      `Tocca i bulloni nell'ordine dei numeri (1, 2, 3...). Ogni bullone richiede ${boltTurnsAt(tlv)} giri di chiave. Un bullone sbagliato costa ${pen(tune.mgPenalty).toFixed(0)} s.`,
       `Trascina il cavo dal rack (a sinistra) alla macchina (a destra), girando intorno a pilastri, pallet e macchie d'olio. Poi crimpa il connettore con ${crimpTapsAt(tlv)} tocchi. In rete la macchina rende fino a +${Math.round(netMax() * 100)}%.`,
-      `Ferma l'ago nella zona verde di ogni parametro: tocca lo schermo o premi Spazio. Fuori dalla zona costa ${tune.mgPenalty.toFixed(0)} s.`,
+      `Ferma l'ago nella zona verde di ogni parametro: tocca lo schermo o premi Spazio. Fuori dalla zona costa ${pen(tune.mgPenalty).toFixed(0)} s.`,
     ][mg.phase];
     wrapText(how, x + 250, y + 150, w - 300, 18, '#e6e1d3', 26);
     const parGuess = mg.phase === 0 ? mcfg('bolts', m.type) * tune.parBolt : mg.phase === 2 ? mcfg('dials', m.type) * tune.parDial : null;
@@ -4053,7 +4080,7 @@ function drawMinigame(t) {
     return;
   }
   // live timer bar: green to the best time, then sliding down to the floor
-  const pct = mgPct(mg), e = mg.elapsed + mg.pen, lim = mg.par * tune.limitMult;
+  const pct = mgPct(mg), e = mg.elapsed + mg.pen, lim = mg.par * (tune.limitMult * dv('lim'));
   rrect(x + 160, y + 78, w - 320, 22, 11, '#1b2229');
   const fr = Math.min(1, e / lim), parFr = mg.par / lim;
   rrect(x + 160, y + 78, Math.max(22, (w - 320) * fr), 22, 11, e <= mg.par ? '#4fdc7a' : '#f2c230');
@@ -4175,7 +4202,7 @@ function drawTutorial(t) {
   } else if (g === 6) {
     say = state.level < tune.rackLvl ? `Al livello ${tune.rackLvl} si sblocca il Rack di rete: intanto continua a vendere.` : 'Rack di rete sbloccato! Piazzalo: in rete le macchine rendono di più.';
     if (state.level >= tune.rackLvl && !countKind('rack')) shopFor({ tab: 1, btn: 'buy_rack1', label: 'Negozio > Rete' });
-  } else if (g === 7) { say = 'Niente più barre finite: in Ufficio > Acquisti metti "Auto" sui materiali che usi, li riordino io.'; if (!state.panel) at(N.office, 'Ufficio'); }
+  } else if (g === 7) { say = dv('autoBuy') ? 'Niente più barre finite: in Ufficio > Acquisti metti "Auto" sui materiali che usi, li riordino io.' : 'Le barre finiscono in fretta: in Ufficio > Acquisti ordinale tu prima che si fermi la fabbrica (qui il riordino è a mano).'; if (!state.panel) at(N.office, 'Ufficio'); }
   else if (g === 8) say = 'Tocca il Rack e scegli le macchine da collegare: un minigioco e rendono tutte +10%.';
   else if (g === 9) { say = state.level < tune.unlockF ? `La Fresa arriva al livello ${tune.unlockF}: intanto tieni le linee al lavoro.` : 'Compra la Fresa: con Tronc > Fresa fai Piastre fresate, con Tronc > Tornio > Fresa pezzi ancora più ricchi.'; if (state.level >= tune.unlockF && state.coins >= costOf('F')) shopFor({ tab: 0, btn: 'buyF', label: 'Compra la Fresa' }); }
   else if (g === 10) { say = 'Ora una linea da 3 macchine: Schema > Linee e ricette, scheda "Pronte", e tocca Avvia.'; if (!state.panel) at(N.schema, 'Schema'); }
@@ -4208,7 +4235,7 @@ function plan(R) { // what drawing this rectangle does: a new building, or an ex
   // every other building must stay minGap free tiles away, room to walk and to lay belts between them
   const near = state.buildings.some(b => b !== target && [...b.cells].some(bk => { const [bc, brr] = bk.split(',').map(Number); return [...tiles].some(k => { const [c, r] = k.split(',').map(Number); return Math.max(Math.abs(c - bc), Math.abs(r - brr)) <= tune.minGap; }); }));
   const fresh = [...tiles].filter(k => !target || !target.cells.has(k));
-  const cost = fresh.length * tune.cellCost + (target ? 0 : buildingCost(state.buildings.length));
+  const cost = fresh.length * Math.round(tune.cellCost * dv('cost')) + (target ? 0 : buildingCost(state.buildings.length));
   // how wide and deep the new part meets the building: the longest run of shared edge, and the part's size across it
   let join = { w: 0, d: 0 };
   if (target) for (const [dc, dr] of DIRS) {
@@ -4431,7 +4458,7 @@ function drawWorldHUDBottom(t) {
   btn(x, y, 150, 92, () => { sfx.click(); if (on) state.wtool = null; else setWTool('draw'); }, 'wtool_draw');
   rrect(x + 162, y + 22, 250, 50, 10, 'rgba(28,36,44,0.88)', '#5d6366', 2);
   text(`Livello ${state.level}: fino a ${maxArea()} celle`, x + 287, y + 38, 14, '#cfd6dd');
-  text(`${tune.cellCost} monete a cella · attaccato = si allarga`, x + 287, y + 58, 13, '#9aa4ad');
+  text(`${Math.round(tune.cellCost * dv('cost'))} monete a cella · attaccato = si allarga`, x + 287, y + 58, 13, '#9aa4ad');
 }
 function drawWorldShop(t) {
   const P = panelFrame('Negozio · Esterno', 640, 520, () => { state.panel = null; });
@@ -4440,7 +4467,7 @@ function drawWorldShop(t) {
   ctx.fillStyle = 'rgba(255,255,255,0.06)'; ctx.fillRect(x + 12, y + 12, w - 24, 130);
   shedIcon(x + w / 2, y + 96);
   text('Capannone', x + w / 2, y + 172, 22, '#fff');
-  wrapText(`Disegni tu le pareti: trascina un rettangolo sul prato (${tune.cellCost} monete a cella). Se lo attacchi a un capannone, lo allarga: così fai forme a L o a U. Staccato, è un capannone nuovo${buildingCost(n) ? ` (permesso ${fmt(buildingCost(n))})` : ''}.`, x + w / 2, y + 206, w - 40, 15, '#b9c4ce', 20, 'center');
+  wrapText(`Disegni tu le pareti: trascina un rettangolo sul prato (${Math.round(tune.cellCost * dv('cost'))} monete a cella). Se lo attacchi a un capannone, lo allarga: così fai forme a L o a U. Staccato, è un capannone nuovo${buildingCost(n) ? ` (permesso ${fmt(buildingCost(n))})` : ''}.`, x + w / 2, y + 206, w - 40, 15, '#b9c4ce', 20, 'center');
   text(`Al livello ${state.level}: fino a ${maxArea()} celle · al livello ${state.level + 1}: ${maxArea(state.level + 1)}`, x + w / 2, y + 296, 15, '#7ef0a0');
   text(n >= tune.maxBuildings ? 'Capannoni separati: tutti costruiti' : state.level < buildingLvl(n) ? `Capannone separato n. ${n + 1}: livello ${buildingLvl(n)}` : `Capannoni separati: ${n} di ${tune.maxBuildings}`, x + w / 2, y + 320, 14, '#b9c4ce');
   button('Disegna', x + 100, y + 340, w - 200, 52, () => setWTool('draw'), { name: 'drawB', size: 20, color: '#5bc7ff' });
@@ -4472,7 +4499,7 @@ function noahAdvice(t) { // what the boss says once the first steps are done: th
   const br = F.machines.find(m => m.broken);
   if (br) return br.broken === 'old' ? mSay(br.type, mkOf(br), '{La} {name} è troppo vecchi{a}: tocca{l} e sostituisci{l}, sennò resta ferm{a}.') : mSay(br.type, mkOf(br), '{La} {name} si è guastat{a}! Tocca{l} e ripara{l} col minigioco.');
   const wh = whOf(F), cap = whCap(F);
-  if (F.machines.some(m => m.op) && whTotal(F) < cap * tune.autoBelow && !onOrder(F) && !Object.values(autoMatsOf(F)).some(Boolean)) return 'Il magazzino è quasi vuoto: apri l\'Ufficio (U) e ordina barre, oppure accendi il riordino automatico.';
+  if (F.machines.some(m => m.op) && whTotal(F) < cap * tune.autoBelow && !onOrder(F) && !Object.values(autoMatsOf(F)).some(Boolean)) return 'Il magazzino è quasi vuoto: apri l\'Ufficio (U) e ordina barre' + (dv('autoBuy') ? ', oppure accendi il riordino automatico.' : '.');
   const need = jobNeeds(F)[0]; if (need) return `Qui in ${F.name}: ${need}. Sistemalo nella Squadra (Q).`;
   const idle = F.machines.find(m => m.phase >= 2 && !m.op && !m.broken);
   if (idle && crewIn(F, 'none').length) return mSay(idle.type, mkOf(idle), '{La} {name} è ferm{a} e qui c\'è gente libera: nella Squadra (Q) accendi "Automatica".');
@@ -4482,7 +4509,7 @@ function noahAdvice(t) { // what the boss says once the first steps are done: th
   if (jobOpen('tech') && !state.crew.some(c => c.job === 'tech') && state.crew.length >= 4) return 'Ora puoi avere un Tecnico: nella Squadra dai a qualcuno quel lavoro, installerà da solo parte delle macchine nuove (niente minigioco).';
   if (perksToBuy()) return `Hai ${state.tokens} ${state.tokens === 1 ? 'token' : 'token'} da spendere: apri le Abilità (K) e scegli cosa potenziare.`;
   const st = TIER() + 1;
-  if (st <= 4 && siteProgress() >= 1 && state.level >= tune['shed' + st + 'Lvl']) return state.coins >= tune['shed' + st + 'Cost'] ? `${TIERS[st].name} è pronta e te la puoi permettere: Negozio > Sede. Si comincia una nuova fabbrica!` : `${TIERS[st].name} è pronta: mettiti da parte ${fmt(tune['shed' + st + 'Cost'])} monete e comprala.`;
+  if (st <= 4 && siteProgress() >= 1 && state.level >= tune['shed' + st + 'Lvl']) return state.coins >= Math.round(tune['shed' + st + 'Cost'] * dv('cost')) ? `${TIERS[st].name} è pronta e te la puoi permettere: Negozio > Sede. Si comincia una nuova fabbrica!` : `${TIERS[st].name} è pronta: mettiti da parte ${fmt(Math.round(tune['shed' + st + 'Cost'] * dv('cost')))} monete e comprala.`;
   { const P = pzOf(F), k = P.built; if (!P.building && k < pzSections(F) && state.level >= pzLvl(k) && powerUsed(F) > powerCap(F) * 0.8) return `Corrente quasi finita: costruisci la sezione ${k + 1} della centrale nel cantiere accanto all'ufficio (+${pzKw(F)} kW).`; }
   if (powerUsed(F) > powerCap(F) * 0.9) return `Qui la corrente è quasi finita (${powerUsed(F)}/${powerCap(F)} kW): per crescere ancora serve la prossima sede.`;
   if (!onShift()) return 'Il turno è finito: è il momento di sistemare la fabbrica con calma. Metti x8 per far passare la notte.';
@@ -5674,16 +5701,17 @@ function worldTap(sx, sy) {
 
 // ---- Scenes -------------------------------------------------------------------------------
 function updateWorld(dt) {
-  if (F && state.level >= 1) refreshOffers(false); // the first offers, and after loading an old save
-  const shift0 = onShift(), sdt = state.timeStop ? 0 : dt * (state.speed || 1), day0 = dayNum(), h0 = workHour();
+  const frozen = state.timeStop || (state.mg && !state.skip); // the clock also stands still while a minigame (its lesson, play and result) is open: reading must not cost shift time
+  if (F && state.level >= 1) { refreshOffers(false); if (!state.daily) newDaily(); } // the first offers, and after loading an old save
+  const shift0 = onShift(), sdt = frozen ? 0 : dt * (state.speed || 1), day0 = dayNum(), h0 = workHour();
   state.t += sdt;
   if (shift0 && !onShift()) { endShift(); for (const b of state.buildings) shiftEndFor(b); } // 16:00: everyone goes home, the machines stop until 08:00
   if (!shift0 && onShift()) for (const b of state.buildings) shiftStartFor(b); // 08:00: the crew comes in
   if (dayNum() !== day0) onNewDay();
   const h1 = workHour(); if (h1 >= 0 && h1 !== h0) onWorkHour();
   const view = F, shift = shift0 && onShift();
-  updateNoah(state.timeStop ? 0 : dt * Math.min(3, state.speed || 1));
-  for (const b of state.buildings) { F = b; updateStock(b); updateTrucks(b, state.timeStop ? 0 : dt * (state.speed || 1)); updateCommute(b, state.timeStop ? 0 : dt * (state.speed || 1)); updateClerks(b, state.timeStop ? 0 : dt * Math.min(2, state.speed || 1)); if (shift) { updateFactory(sdt); updateWorkers(sdt); updateTechs(b, sdt); } } // lorries and the walk in and out keep pace with the clock, or at x8 the shelves run dry while a lorry crawls
+  updateNoah(frozen ? 0 : dt * Math.min(3, state.speed || 1));
+  for (const b of state.buildings) { F = b; updateStock(b); updateTrucks(b, frozen ? 0 : dt * (state.speed || 1)); updateCommute(b, frozen ? 0 : dt * (state.speed || 1)); updateClerks(b, frozen ? 0 : dt * Math.min(2, state.speed || 1)); if (shift) { updateFactory(sdt); updateWorkers(sdt); updateTechs(b, sdt); } } // lorries and the walk in and out keep pace with the clock, or at x8 the shelves run dry while a lorry crawls
   F = view;
   for (const f of state.floats) { f.life -= dt; f.wy -= 22 * dt; }
   state.floats = state.floats.filter(f => f.life > 0);
@@ -5694,7 +5722,7 @@ function updateWorld(dt) {
   ledgerTick(); pzTick();
   checkGoals();
   state.score = state.earned;
-  state.crewT = (state.crewT || 0) + dt; if (state.crewT > 2) { state.crewT = 0; for (const b of state.buildings) if (b.autoCrew !== false && crewOf(b).length) organizeCrew(b, true); } // sites on automatic keep their crew sorted
+  state.crewT = (state.crewT || 0) + dt; if (state.crewT > 2) { state.crewT = 0; for (const b of state.buildings) if (crewAuto(b) && crewOf(b).length) organizeCrew(b, true); } // sites on automatic keep their crew sorted
   state.saveT += dt; if (!state.skip && state.saveT > 5) { state.saveT = 0; save(); }
 }
 function drawGhost(P, c, r, t) {
@@ -5943,11 +5971,13 @@ function orderBars(b, n, auto, mid = 'acc', si = cheapest(mid)) {
   const cost = Math.ceil(n * supPrice(si, mid));
   if (state.coins < cost) return auto || toast('Monete insufficienti', '#ffb35b');
   state.coins -= cost; book(b.id, 'mat', cost); whOf(b).orders.push({ n, at: state.t + supHours(si) * hourSec(), mat: mid, sup: si });
+  if (!auto || !dv('autoBuy')) state.ordered = true;
   if (!auto) { sfx.click(); toast(`Ordinate ${n} barre di ${matOf(mid).name.toLowerCase()} da ${SUPPLIERS[si].name}: -${fmt(cost)} monete, arrivano in ${hoursTxt(supHours(si))}`, '#bfe3ff'); }
   events.push({ type: 'order', n, auto: !!auto }); save();
 }
 function autoMatsOf(b) { const wh = whOf(b); if (!wh.autoMats) wh.autoMats = wh.auto ? { [wh.autoMat || 'acc']: true } : {}; return wh.autoMats; } // older saves had one material on automatic
 function autoOrder(b) { // each material on 'Auto' keeps its share of the shelves: when it drops below, the office orders it
+  if (!dv('autoBuy')) return; // hard levels: the bars are ordered by hand
   const wh = whOf(b), mats = Object.keys(autoMatsOf(b)).filter(k => wh.autoMats[k] && matOpen(matOf(k))); if (!mats.length) return;
   const share = whCap(b) / mats.length;
   for (const k of mats) { const coming = wh.orders.filter(o => (o.mat || 'acc') === k).reduce((n, o) => n + o.n, 0) + (b.trucks || []).filter(x => x.ph !== 'out' && (x.mat || 'acc') === k).reduce((n, x) => n + x.n, 0);
@@ -6188,13 +6218,14 @@ function makeOffer() {
   const client = rng() < 0.18 ? BIG_CLIENT : CLIENTS[1 + Math.floor(rng() * (CLIENTS.length - 1))], big = client === BIG_CLIENT; // one of the biggest clients: bigger orders, better paid
   const q2 = big ? Math.round(qty * 1.8) : qty;
   return { id: J.seq++, client, big, seq: r.seq, mat, name: r.name, qty: q2, done: 0,
-    coins: Math.round(q2 * val * mult * (big ? 1.35 : 1)), xp: Math.round(q2 * (12 + r.seq.length * 10) * (0.8 + state.level / 20) * (big ? 1.25 : 1)) };
+    coins: Math.round(q2 * val * mult * (big ? 1.35 : 1) * dv('reward')), xp: Math.round(q2 * (12 + r.seq.length * 10) * (0.8 + state.level / 20) * (big ? 1.25 : 1)) };
 }
 function refreshOffers(force) { // a new batch each morning: offers not taken go to someone else
   const J = jobsOf(); if (!force && J.day === dayNum()) return;
   J.day = dayNum(); J.offers = [];
-  if (dayNum() > 0 || state.level >= 2) for (let i = 0; i < maxOffers(); i++) { const o = makeOffer(); if (o) J.offers.push(o); } // a brand-new factory: no clients on its very first day
-  const L = makeLockedOffer(); if (L) J.offers.push(L);
+  const first = dayNum() === 0 && state.level < 2; // a brand-new factory: one easy order on its very first day, so the first thing to do is not a locked request
+  for (let i = 0; i < (first ? 1 : maxOffers()); i++) { const o = makeOffer(); if (o) J.offers.push(o); }
+  const L = first ? null : makeLockedOffer(); if (L) J.offers.push(L);
   J.seen = false;
 }
 function makeLockedOffer() { // a request the factory cannot take yet (a machine or material still locked): it shows a recipe to aim for
@@ -6207,6 +6238,48 @@ function makeLockedOffer() { // a request the factory cannot take yet (a machine
   if (!matOpen(matOf(mat))) miss.push(`${matOf(mat).name.toLowerCase()} (livello ${matOf(mat).lvl})`);
   state.seenRec = state.seenRec || []; if (!state.seenRec.includes(recipeKey(r))) state.seenRec.push(recipeKey(r)); // the request shows the drawing: the recipe goes in the book
   return { id: J.seq++, locked: true, why: 'Serve ' + miss.join(' e '), client: CLIENTS[1 + Math.floor(rng() * (CLIENTS.length - 1))], seq: r.seq, mat, name: r.name, qty: 10, done: 0, coins: 0, xp: 0 };
+}
+// ---- Ordine del giorno: every morning one piece the factory can already make, three steps (6 / 12 / 18 pieces), always open, no deadline and no penalty ----
+const DAILY_STEPS = [6, 12, 18], DAILY_MULT = [1.3, 1.7, 2.4];
+function dailyOf() { return state.daily || null; }
+function newDaily() { // called each morning: the easiest piece that can be made today; a streak keeps count of the days the first step was reached
+  const C = jobCandidates(); if (!C.length) { state.daily = null; return; }
+  const old = state.daily, d = dayNum();
+  const streak = old && old.tier >= 1 ? (old.streak || 0) + 1 : (old && d - (old.day || 0) <= 2 && (old.streak || 0) ? old.streak : 0); // one missed day is forgiven
+  const r = C.slice().sort((a, b) => a.seq.length - b.seq.length || recipeVal(a.seq, a.mat || 'acc') - recipeVal(b.seq, b.mat || 'acc'))[Math.floor(rng() * Math.min(3, C.length))], mat = r.mat || 'acc';
+  state.daily = { day: d, seq: r.seq, mat, name: r.name, key: mat === 'acc' ? r.seq : mat + ':' + r.seq, done: 0, tier: 0, streak, val: recipeVal(r.seq, mat) };
+}
+function dailyDeliver(it) { // a piece sold counts for today's order; each step reached pays at once
+  const D = dailyOf(); if (!D) return;
+  const key = (it.mat || 'acc') === 'acc' ? it.ops : it.mat + ':' + it.ops; if (key !== D.key) return;
+  D.done++;
+  while (D.tier < 3 && D.done >= DAILY_STEPS[D.tier]) {
+    const t = D.tier, coins = Math.round((DAILY_STEPS[t] * D.val * DAILY_MULT[t] + (t === 0 ? Math.min(D.streak, 5) * D.val * 2 : 0)) * dv('reward')), xp = Math.round(DAILY_STEPS[t] * 14);
+    D.tier++; state.coins += coins; state.earned += coins; book(null, 'jobs', coins); addXp(xp); sfx.level();
+    showBanner(`Ordine del giorno: ${DAILY_STEPS[t]} pezzi!`, `+${fmt(coins)} monete · +${fmt(xp)} XP${t === 0 && D.streak ? ` · serie di ${D.streak + 1} giorni` : ''}`, '#7ef0a0');
+  }
+  save();
+}
+function drawDebtChip(LX) { // hard levels: unpaid months show at all times
+  const D = DIFF[state.diff] || DIFF.media; if (!D.strikes || !F) return;
+  const days = 30 - (dayNum() % 30), bad = (state.debt || 0) > 0 || (state.strikes || 0) > 0, y = 160, soon = !bad && days <= 10 && state.coins < overhead();
+  rrect(LX, y, 270, 28, 9, bad ? 'rgba(110,28,22,0.95)' : soon ? 'rgba(110,66,16,0.95)' : HT().panel, bad ? '#ff8a7a' : soon ? '#ffb35b' : '#8f9aa4', 2);
+  text(bad ? `Debiti ${fmt(state.debt || 0)} · mese in rosso ${state.strikes || 0}/${D.strikes}` : soon ? `Tra ${days} gg servono ${fmt(overhead())}: hai ${fmt(Math.floor(state.coins))}` : `Spese fisse tra ${days} giorni: ${fmt(overhead())}`, LX + 135, y + 15, 13, bad ? '#ffd0c8' : soon ? '#ffe0b8' : '#cfd6dd');
+}
+function drawDailyChip(t, LX) { // under the goal: today's order with its three steps
+  const D = dailyOf(); if (!D || !F || (state.goal < 4 && state.level < 2)) return; // not in the very first minutes: the first goals come first
+  const y = 122, nxt = DAILY_STEPS[Math.min(D.tier, 2)], all = D.tier >= 3, open = !!state.dailyOpen;
+  rrect(LX, y, 270, 34, 10, open ? '#3a4f6b' : HT().panel, '#5bc7ff', 2);
+  text('Ordine del giorno', LX + 14, y + 12, 13, '#fff', 'left');
+  text(all ? 'Fatto!' : `${D.done}/${nxt}`, LX + 258, y + 12, 14, all ? '#7ef0a0' : '#5bc7ff', 'right');
+  rrect(LX + 10, y + 25, 250, 5, 2, 'rgba(0,0,0,0.35)'); DAILY_STEPS.forEach((n, k) => { const x0 = LX + 10 + 250 * (k ? DAILY_STEPS[k - 1] / 18 : 0), x1 = LX + 10 + 250 * n / 18, f = Math.max(0, Math.min(1, (D.done - (k ? DAILY_STEPS[k - 1] : 0)) / (n - (k ? DAILY_STEPS[k - 1] : 0)))); if (f > 0) rrect(x0, y + 25, Math.max(3, (x1 - x0 - 2) * f), 5, 2, k < D.tier ? '#7ef0a0' : '#5bc7ff'); });
+  btn(LX, y, 270, 34, () => { state.dailyOpen = !state.dailyOpen; sfx.click(); }, 'dailyChip');
+  if (!open) return;
+  const bw = 420, bx = W - 14 - bw, msg = `Oggi: ${D.name}. Vendi o consegna ${DAILY_STEPS[0]}, ${DAILY_STEPS[1]} e ${DAILY_STEPS[2]} pezzi: ogni traguardo paga di più. Nessuna scadenza, nessuna penale.${D.streak ? ` Serie: ${D.streak} ${D.streak === 1 ? 'giorno' : 'giorni'}.` : ''}`;
+  ctx.font = `bold 16px ${FONT}`; const lines = Math.ceil(ctx.measureText(msg).width / (bw - 30)) || 1;
+  rrect(bx, y + 40, bw, 22 + lines * 22, 10, 'rgba(40,52,70,0.96)', '#5bc7ff', 2);
+  wrapText(msg, bx + 15, y + 62, bw - 30, 16, '#fff', 22, 'left');
+  btn(bx, y + 40, bw, 22 + lines * 22, () => { state.dailyOpen = false; sfx.click(); });
 }
 function acceptJob(o) {
   const J = jobsOf();
@@ -6222,6 +6295,7 @@ function acceptJob(o) {
 function rejectJob(o) { const J = jobsOf(); J.offers = J.offers.filter(x => x !== o); sfx.click(); save(); }
 function dropJob(o) { const J = jobsOf(); J.active = J.active.filter(x => x !== o); sfx.click(); toast(`Commessa per ${o.client} annullata`, '#ffb35b'); resumePausedLines(); save(); }
 function jobDeliver(it) { // a piece sold also counts for the first job in progress that wants it
+  dailyDeliver(it);
   const J = jobsOf(), key = (it.mat || 'acc') === 'acc' ? it.ops : it.mat + ':' + it.ops, j = J.active.find(x => jobKey(x) === key && x.done < x.qty);
   if (!j) return false;
   j.done++;
@@ -6295,7 +6369,7 @@ function storeTake(key, want) { // take pieces for a job from any site, the one 
   }
   return got;
 }
-function storeSell(b, key) { const s = storeOf(b)[key]; if (!s) return; state.coins += s.v; book(b.id, 'inc', s.v); state.earned += s.v; state.sold += s.n; toast(`Venduti ${s.n} × ${pieceName(keyParts(key).ops, keyParts(key).mat)}: +${fmt(s.v)} monete`, '#7ef0a0'); delete storeOf(b)[key]; sfx.coin(); save(); }
+function storeSell(b, key) { const s = storeOf(b)[key]; if (!s) return; state.incomeLog.push([state.t, s.v]); addXp(s.n * Math.max(tune.xpPerSale, Math.round(Math.sqrt(s.v / s.n / tune.xpValueRef)))); state.coins += s.v; book(b.id, 'inc', s.v); state.earned += s.v; state.sold += s.n; toast(`Venduti ${s.n} × ${pieceName(keyParts(key).ops, keyParts(key).mat)}: +${fmt(s.v)} monete`, '#7ef0a0'); delete storeOf(b)[key]; sfx.coin(); save(); }
 const whSiteOf = () => state.buildings.find(x => x.id === state.whSite) || F; // the site whose warehouse or office is open
 function drawSiteTabs(x, y, w, h) { // one tab per site: look at another factory's warehouse and office without going there
   const n = state.buildings.length; if (n < 2) return;
@@ -6327,18 +6401,19 @@ function drawStorePanel(t) { // tapping the warehouse: what is set aside, what t
   MATS.filter(matOpen).forEach(m => { rrect(bx, P.y + 70, 18, 14, 3, m.col, '#1b1b1b', 1); text(`${m.name} ${st[m.id] || 0}`, bx + 24, P.y + 78, 12, '#e6e1d3', 'left'); bx += 140; });
   // finished pieces
   text(`Pezzi finiti ${tot}/${cap}`, P.x + 26, P.y + 108, 14, '#fff', 'left');
-  rrect(P.x + 200, P.y + 102, P.w - 226, 12, 6, '#1b2229'); rrect(P.x + 200, P.y + 102, Math.max(4, (P.w - 226) * tot / cap), 12, 6, tot >= cap ? '#ff8a7a' : '#7ef0a0');
-  wrapText('Tutto quello che esce dalle linee torna qui. Con "Vendita automatica" il pezzo si vende appena arriva (se una commessa lo chiede, va prima alla commessa); spegnila per tenerlo e decidere tu: vendere o consegnare.', P.x + 26, P.y + 132, P.w - 52, 12, '#cfd6dd', 17, 'left');
+  rrect(P.x + 200, P.y + 102, P.w - 226 - 190, 12, 6, '#1b2229'); rrect(P.x + 200, P.y + 102, Math.max(4, (P.w - 226 - 190) * tot / cap), 12, 6, tot >= cap ? '#ff8a7a' : '#7ef0a0');
+  { const sellable = Object.keys(storeOf(b)).filter(k => !jobsOf().active.some(x => jobKey(x) === k)), val = sellable.reduce((a, k) => a + storeOf(b)[k].v, 0); button(val ? `Vendi tutto · ${fmt(val)}` : 'Vendi tutto', P.x + P.w - 206, P.y + 92, 180, 32, () => { for (const k of sellable) storeSell(b, k); }, { size: 13, color: '#f2c230', enabled: val > 0, name: 'sellAll' }); } // one tap for everything not kept for a job: with hand selling this is the daily routine
+  wrapText(dv('autoSell') ? 'Tutto quello che esce dalle linee torna qui. Con "Vendita automatica" il pezzo si vende appena arriva (se una commessa lo chiede, va prima alla commessa); spegnila per tenerlo e decidere tu: vendere o consegnare.' : 'In questa difficoltà i pezzi finiti restano qui finché non li vendi tu ("Vendi tutto" o uno per uno). Se lo scaffale è pieno, i pezzi in più si vendono da soli.', P.x + 26, P.y + 132, P.w - 52, 12, '#cfd6dd', 17, 'left');
   const keys = state.found.slice().sort((a, q) => ((S[q] || {}).n || 0) - ((S[a] || {}).n || 0) || (b.keep[q] ? 1 : 0) - (b.keep[a] ? 1 : 0));
   const per = 8, pages = Math.max(1, Math.ceil(keys.length / per)); state.storePage = Math.min(state.storePage || 0, pages - 1);
   if (!keys.length) text('Nessun pezzo ancora: avvia una linea da Schema > Linee e ricette', P.x + P.w / 2, P.y + 240, 15, '#9aa4ad');
   keys.slice(state.storePage * per, state.storePage * per + per).forEach((k, i) => {
-    const y = P.y + 168 + i * 50, { ops, mat } = keyParts(k), s = S[k], auto = !b.keep[k], want = jobsOf().active.filter(j => jobKey(j) === k).reduce((n, j) => n + j.qty - j.done, 0);
+    const y = P.y + 168 + i * 50, { ops, mat } = keyParts(k), s = S[k], auto = dv('autoSell') && !b.keep[k], want = jobsOf().active.filter(j => jobKey(j) === k).reduce((n, j) => n + j.qty - j.done, 0);
     rrect(P.x + 26, y, P.w - 52, 44, 9, HT().card, !auto ? '#7ef0a0' : 'rgba(255,255,255,0.1)', !auto ? 2 : 1);
     rrect(P.x + 38, y + 12, 20, 20, 4, matOf(mat).col, '#1b1b1b', 1);
     text(pieceName(ops, mat), P.x + 70, y + 15, 15, '#fff', 'left'); text(`${matOf(mat).name} · ${fmt(recipeVal(ops, mat))} al pezzo${want ? ` · una commessa ne aspetta ${want}` : ''}`, P.x + 70, y + 32, 11, want ? '#ffe08a' : '#b9c4ce', 'left');
     text(s ? `${s.n} in stock` : '—', P.x + 470, y + 22, 15, s ? '#fff' : '#6b7178', 'right');
-    button(auto ? 'Vendita automatica: SÌ' : 'Vendita automatica: NO', P.x + 484, y + 6, 196, 32, () => { if (auto) b.keep[k] = true; else delete b.keep[k]; sfx.click(); save(); }, { size: 12, color: auto ? '#e6e1d3' : '#7ef0a0', name: 'keep' + i });
+    button(!dv('autoSell') ? `A mano · ${(DIFF[state.diff] || DIFF.media).name}` : auto ? 'Vendita automatica: SÌ' : 'Vendita automatica: NO', P.x + 484, y + 6, 196, 32, () => { if (auto) b.keep[k] = true; else delete b.keep[k]; sfx.click(); save(); }, { size: 12, color: auto ? '#e6e1d3' : '#7ef0a0', name: 'keep' + i, enabled: dv('autoSell') });
     button(want ? `Alla commessa${s ? ' (' + Math.min(s.n, want) + ')' : ''}` : 'Alla commessa', P.x + 688, y + 6, 150, 32, () => storeToJob(b, k), { size: 12, enabled: !!s && want > 0, color: '#5bc7ff', name: 'tojob' + i });
     button(s ? `Vendi · ${fmt(s.v)}` : 'Vendi', P.x + 846, y + 6, 162, 32, () => storeSell(b, k), { size: 13, enabled: !!s, color: '#f2c230', name: 'sellst' + i });
   });
@@ -6389,7 +6464,7 @@ function drawOfficePhone(t) { // phone: big tabs, the materials a few rows to a 
     text(String(n), cx + 20, yy + bh / 2, T1 + 4, n ? '#fff' : '#7d8790'); cx += 48;
     button('+', cx, yy, 76, bh, () => { if (left <= 0) return; if (full) return lim(); C.n[m.id] = n + Math.min(step, left); sfx.click(); }, { enabled: left > 0 && !full, size: 36, name: 'cp_' + m.id }); cx += 84;
     button('Riempi', cx, yy, 130, bh, () => { if (left <= 0) return; if (full) return lim(); C.n[m.id] = n + left; sfx.click(); }, { enabled: left > 0 && !full, size: PTXT(11), name: 'cf_' + m.id }); cx += 138;
-    button(on ? 'Auto: SÌ' : 'Auto: NO', cx, yy, 170, bh, () => { wh.autoMats = { ...autos, [m.id]: !on }; if (!wh.autoMats[m.id]) delete wh.autoMats[m.id]; sfx.click(); autoOrder(b); save(); }, { color: on ? '#7ef0a0' : '#e6e1d3', size: PTXT(11), name: 'auto_' + m.id });
+    button(dv('autoBuy') ? (on ? 'Auto: SÌ' : 'Auto: NO') : `Auto: non in ${(DIFF[state.diff] || DIFF.media).name}`, cx, yy, 170, bh, () => { wh.autoMats = { ...autos, [m.id]: !on }; if (!wh.autoMats[m.id]) delete wh.autoMats[m.id]; sfx.click(); autoOrder(b); save(); }, { color: on ? '#7ef0a0' : '#e6e1d3', size: PTXT(11), name: 'auto_' + m.id, enabled: dv('autoBuy') });
   });
   const s = sum(), ch = chosen();
   if (pages > 1) { button('<', x0, footY, 90, bh, () => { state.cartPage = (state.cartPage + pages - 1) % pages; sfx.click(); }, { size: 36, name: 'cartPrev' }); text(`${state.cartPage + 1}/${pages}`, x0 + 150, footY + bh / 2, T1, '#e6e1d3'); button('>', x0 + 210, footY, 90, bh, () => { state.cartPage = (state.cartPage + 1) % pages; sfx.click(); }, { size: 36, name: 'cartNext' }); }
@@ -6468,7 +6543,7 @@ function drawCart(P, b, t) {
     text(String(n), x0 + w0 - 392, y + 26, 19, n ? '#fff' : '#7d8790');
     button('+', x0 + w0 - 362, y + 8, 48, 36, () => { if (left <= 0) return; if (full) return lim(); C.n[m.id] = n + Math.min(step, left); sfx.click(); }, { enabled: left > 0 && !full, size: 20, name: 'cp_' + m.id });
     button('Riempi', x0 + w0 - 306, y + 8, 100, 36, () => { if (left <= 0) return; if (full) return lim(); C.n[m.id] = n + left; sfx.click(); }, { enabled: left > 0 && !full, size: 13, name: 'cf_' + m.id });
-    button(on ? 'Auto: SÌ' : 'Auto: NO', x0 + w0 - 196, y + 8, 180, 36, () => { wh.autoMats = { ...autos, [m.id]: !on }; if (!wh.autoMats[m.id]) delete wh.autoMats[m.id]; sfx.click(); autoOrder(b); save(); }, { color: on ? '#7ef0a0' : '#e6e1d3', size: 14, name: 'auto_' + m.id });
+    button(dv('autoBuy') ? (on ? 'Auto: SÌ' : 'Auto: NO') : `Auto: non in ${(DIFF[state.diff] || DIFF.media).name}`, x0 + w0 - 196, y + 8, 180, 36, () => { wh.autoMats = { ...autos, [m.id]: !on }; if (!wh.autoMats[m.id]) delete wh.autoMats[m.id]; sfx.click(); autoOrder(b); save(); }, { color: on ? '#7ef0a0' : '#e6e1d3', size: 14, name: 'auto_' + m.id, enabled: dv('autoBuy') });
   });
   const y = P.y + 164 + MATS.length * 60 + 6, s = sum(), ch = chosen();
   rrect(x0, y, 420, 16, 6, '#1b2229'); rrect(x0, y, 420 * Math.min(1, (tot + ord) / Math.max(1, cap)), 16, 6, '#a7b0b8'); if (s) rrect(x0 + 420 * Math.min(1, (tot + ord) / cap), y, 420 * Math.min(s, room) / cap, 16, 6, '#5bc7ff');
@@ -6503,7 +6578,7 @@ const hoursTxt = h => h < 1 ? `${Math.round(h * 60)} minuti` : `${String(Math.ro
 const daysTxt = n => `${n} ${n === 1 ? 'giorno' : 'giorni'}`;
 const siteDaysLeft = () => { const st = TIER() + 1; if (st > 4) return 0; return Math.max(0, Math.ceil(tune['build' + st + 'Days'] * (1 - siteProgress()))); };
 function onWorkHour() {
-  for (const b of state.buildings) if (b.autoCrew !== false && crewOf(b).length) organizeCrew(b, true); // sites on automatic sort their crew every hour
+  for (const b of state.buildings) if (crewAuto(b) && crewOf(b).length) organizeCrew(b, true); // sites on automatic sort their crew every hour
   for (const b of state.buildings) { const keep = F; F = b; autoOrder(b); F = keep; } // each hour of the shift every running machine has a small chance to break, more when time runs fast or it is old
   const fast = state.skip ? 0 : (state.speed - 1) / Math.max(1, tune.speedFast - 1), skip = state.skip ? tune.skipBreakMult : 1; // simulating to a day of the calendar: +50%
   for (const b of state.buildings) for (const m of b.machines) {
@@ -6513,7 +6588,7 @@ function onWorkHour() {
   }
   for (const b of state.buildings) { // the network of a site fills with bugs now and then; an IT person keeps it cleaner
     if (b.netFault || !rackOf(b) || !b.machines.some(m => m.netPct != null)) continue;
-    const p = tune.netBreakBase * skip * (1 + fast * (tune.breakFastMult - 1)) * (crewIn(b, 'it').length ? tune.netItSave : 1);
+    const p = tune.netBreakBase * dv('bug') * skip * (1 + fast * (tune.breakFastMult - 1)) * (crewIn(b, 'it').length ? tune.netItSave : 1);
     if (rng() < p) { b.netFault = true; if (state.skip) { state.skip.breaks++; if (!state.skip.stop) state.skip.stop = { b }; } else { sfx.wrong(); showBanner('Guasto di rete!', `La rete di ${b.name} è piena di BUG: tocca il Rack e ripuliscila`, '#ff8a7a'); } events.push({ type: 'netFault', b: b.id }); save(); }
   }
 }
@@ -6631,7 +6706,8 @@ function drawSkip(t) { // over everything while the days run
   button('Ferma qui', x + w / 2 - 90, y + 166, 180, 46, () => endSkip(true), { color: '#ff8a7a', size: 17, name: 'skipStop' });
 }
 function toggleTime() { state.timeStop = !state.timeStop; sfx.click(); toast(state.timeStop ? 'Tempo fermo: sistema la fabbrica con calma' : 'Il tempo riparte', '#ffe08a'); }
-function onNewDay() { refreshOffers(true); if (dayNum() > 0 && dayNum() % 30 === 0) payWages();
+function onNewDay() { refreshOffers(true); newDaily(); if (dayNum() > 0 && dayNum() % 30 === 0) { payWages(); monthEnd(); } else if (dayNum() % 30 === 20) monthWarn();
+  boardRecord(false);
  // every machine ages a day; the old ones need replacing
   for (const b of state.buildings) for (const m of b.machines) {
     if (m.phase < 2) continue;
@@ -6749,7 +6825,7 @@ function drawTopLayer(t, part = 'all') {
     button('Ruota 90° (R)', W / 2 + 10, 168, 170, 46, rotatePlacing, { color: '#ffd36a', size: 17, name: 'rotate' });
   } else if (state.tool === 'op') hint(`Operatore: tocca una macchina per metterci o toglierci un Operatore macchina (${opsFree()} liberi)`);
   else if (state.tool === 'demo') hint('Demolisci: tocca due volte una macchina, un magazzino o una cassa per venderli');
-  else if (!F && state.wtool === 'draw') hint(`Capannone: trascina un rettangolo sul prato per disegnarne le pareti (${tune.cellCost} monete a cella)`);
+  else if (!F && state.wtool === 'draw') hint(`Capannone: trascina un rettangolo sul prato per disegnarne le pareti (${Math.round(tune.cellCost * dv('cost'))} monete a cella)`);
   if (!F && state.wplacing) {
     hint('Capannone: tocca dentro le mura, su terreno libero (verde = va bene)');
     button('Annulla', W / 2 - 80, 168, 160, 46, () => { state.wplacing = null; }, { color: '#9aa4ad', size: 18, name: 'cancelB' });
@@ -6821,6 +6897,55 @@ const scenes = {
       if (u < 0.06) { ctx.fillStyle = `rgba(0,0,0,${1 - u / 0.06})`; ctx.fillRect(0, 0, W, H); }
     },
   },
+  diffpick: { // a new game asks for its difficulty; it cannot be changed once the game has begun
+    update() { const tp = taps.splice(0); for (const p of tp) hitButtons(p.x, p.y); if (pressed('Enter')) beginNew('media'); if (pressed('Escape')) scene = 'title'; },
+    draw() {
+      ui = { buttons: [], named: {} }; drawTitleArt(clock.now()); ctx.fillStyle = 'rgba(10,14,20,0.82)'; ctx.fillRect(0, 0, W, H);
+      textO('Scegli la difficoltà', W / 2, 62, 42, '#f2c230');
+      text('Si sceglie ora e non si cambia più: ogni difficoltà ha la sua classifica.', W / 2, 104, 17, '#e6e1d3');
+      DIFFS.forEach((id, i) => {
+        const D = DIFF[id], x = 40 + i * 300, y = 134, w = 280, h = 470;
+        rrect(x, y, w, h, 16, 'rgba(30,38,48,0.95)', D.col, 3);
+        text(D.name, x + w / 2, y + 36, 30, D.col);
+        D.lines.forEach((l, k) => wrapText(l, x + 20, y + 84 + k * 70, w - 40, 16, '#e6e1d3', 21, 'left'));
+        text(`Monete iniziali: ${fmt(D.coins)}`, x + w / 2, y + 308, 16, '#ffe08a');
+        text(D.strikes ? `Rischio fallimento: ${D.strikes === 1 ? 'alto' : 'presente'}` : 'Nessun fallimento', x + w / 2, y + 336, 15, D.strikes ? '#ff8a7a' : '#7ef0a0');
+        button(`Gioca ${D.name}`, x + 20, y + h - 80, w - 40, 60, () => beginNew(id), { size: 20, color: D.col, name: 'diff_' + id });
+      });
+      button('Indietro', 40, H - 70, 180, 50, () => { scene = 'title'; }, { size: 16, color: '#e6e1d3', name: 'diffBack' });
+    },
+  },
+  fail: { // the company closed
+    update() { const tp = taps.splice(0); for (const p of tp) hitButtons(p.x, p.y); },
+    draw() {
+      ui = { buttons: [], named: {} }; ctx.fillStyle = '#1c0a0a'; ctx.fillRect(0, 0, W, H);
+      const D = DIFF[state.diff] || DIFF.media;
+      textO('La ditta ha chiuso', W / 2, 120, 54, '#ff8a7a');
+      text(`Difficoltà ${D.name} · debiti non pagati: ${fmt(state.debt || 0)} monete`, W / 2, 180, 20, '#e6e1d3');
+      [['Giorni', String(dayNum())], ['Livello', String(state.level)], ['Monete guadagnate', fmt(Math.round(state.earned || 0))], ['Pezzi venduti', fmt(state.sold || 0)]].forEach(([a, b], i) => { const x = W / 2 - 380 + i * 200; rrect(x, 230, 180, 96, 12, 'rgba(255,255,255,0.08)', '#59626b', 2); text(a, x + 90, 258, 15, '#cfd6dd'); text(b, x + 90, 296, 28, '#fff'); });
+      text(`Non sei riuscito a pagare le spese fisse del mese (${fmt(state.lastCost || 0)} monete).`, W / 2, 352, 17, '#ffd0c8');
+      if (unsoldValue() > 0) text(`Nel magazzino restavano pezzi invenduti per ${fmt(unsoldValue())} monete.`, W / 2, 376, 16, '#ffe08a');
+      text(state.board ? `In classifica ${D.name}: posto ${state.board}` : (state.assist && (state.diff === 'difficile' || state.diff === 'estrema') ? 'Partita con aiuti: fuori classifica' : 'Partita troppo breve per la classifica'), W / 2, 404, 19, '#ffe08a');
+      text('Consiglio: vendi i pezzi, ordina le barre a mano e tieni da parte le spese del mese.', W / 2, 660, 15, '#cfd6dd');
+      button('Riprova', W / 2 - 150, 430, 300, 64, () => { SAVE_KEY = MAIN_KEY; scene = 'diffpick'; }, { size: 24, color: '#7ef0a0', name: 'failAgain' });
+      button('Classifica', W / 2 - 150, 510, 300, 50, () => { boardTab = state.diff; boardFrom = 'title'; scene = 'board'; }, { size: 17, color: '#bfe3ff', name: 'failBoard' });
+      button('Menu principale', W / 2 - 150, 576, 300, 50, () => { SAVE_KEY = MAIN_KEY; scene = 'title'; }, { size: 16, color: '#e6e1d3', name: 'failMenu' });
+    },
+  },
+  board: { // the local ranking, one list per difficulty
+    update() { const tp = taps.splice(0); for (const p of tp) hitButtons(p.x, p.y); if (pressed('Escape')) scene = 'title'; },
+    draw() {
+      ui = { buttons: [], named: {} }; drawTitleArt(clock.now()); ctx.fillStyle = 'rgba(10,14,20,0.86)'; ctx.fillRect(0, 0, W, H);
+      textO('Classifica', W / 2, 62, 44, '#f2c230');
+      text('Le migliori dieci ditte di questo dispositivo, per patrimonio: monete + macchine + pezzi invenduti − debiti', W / 2, 104, 16, '#cfd6dd');
+      DIFFS.forEach((id, i) => { const D = DIFF[id], on = id === boardTab; button(D.name, W / 2 - 300 + i * 152, 130, 144, 46, () => { boardTab = id; sfx.click(); }, { size: 17, color: on ? D.col : '#8f9aa4', name: 'tab_' + id }); });
+      const L = (boardGet()[boardTab] || []);
+      rrect(W / 2 - 400, 196, 800, 400, 14, 'rgba(30,38,48,0.95)', DIFF[boardTab].col, 2);
+      if (!L.length) text('Ancora nessuna partita in questa difficoltà', W / 2, 390, 20, '#9aa5ae');
+      L.forEach((e, i) => { const y = 226 + i * 36; text(String(i + 1), W / 2 - 370, y, 18, i < 3 ? '#ffe08a' : '#cfd6dd', 'left'); text(`${fmt(e.score)} di patrimonio`, W / 2 - 320, y, 18, '#fff', 'left'); text(`giorno ${e.day} · liv. ${e.level}`, W / 2 + 20, y, 16, '#cfd6dd', 'left'); text(e.over ? 'chiusa' : 'in corso', W / 2 + 230, y, 15, e.over ? '#ff8a7a' : '#7ef0a0', 'left'); if (e.assist) text('aiuti', W / 2 + 330, y, 14, '#bfe3ff', 'left'); });
+      button('Indietro', W / 2 - 100, 620, 200, 50, () => { scene = 'title'; }, { size: 17, color: '#e6e1d3', name: 'boardBack' });
+    },
+  },
   title: {
     update() {
       const tp = taps.splice(0);
@@ -6837,12 +6962,14 @@ const scenes = {
       if (sv) button(confirmNew ? 'Sicuro? Tocca ancora' : 'Nuova partita (N)', W / 2 - 130, 388, 260, 50, () => startGame(false), { size: 18, color: '#ffffff', name: 'new' });
       button('Salvataggio', 20, H - 70, 200, 50, openSaveBox, { size: 15, color: '#e6e1d3', name: 'saveBox' });
       button('Guida video', 230, H - 70, 200, 50, openVideo, { size: 15, color: '#ffe08a', name: 'videoGuide' });
+      button('Classifica', 440, H - 70, 200, 50, () => { boardTab = 'media'; scene = 'board'; }, { size: 15, color: '#bfe3ff', name: 'boardBtn' });
       button('Partita di prova: tutto sbloccato', W - 330, H - 70, 310, 50, startSandbox, { size: 15, color: '#5bc7ff', name: 'sandbox' }); // its own save: the real game is not touched
       text(sv ? 'Invio: continua' : 'Invio o tocca per iniziare', W / 2, 708, 15, '#e8dcc0');
     },
   },
   play: {
     update(dt) {
+      if (pressed('Escape') && !state.mg && !state.panel && !state.placing && !state.tool && !state.wtool && !state.wplacing) { if (state.jobPick != null || state.movePick != null || state.supMat) { state.jobPick = null; state.movePick = null; state.supMat = null; return; } if (state.town && F) { toggleTown(); return; } } // Esc first closes a picker, or leaves the town for the factory: only then does it open the pause menu
       if (pressed('KeyP') || (pressed('Escape') && !state.panel && !state.mg && !state.placing && !state.tool && !state.wtool && !state.wplacing)) { scene = 'pause'; confirmNew = 0; return; }
       trackPanels();
       if (pressed('Escape') && !state.mg && !state.placing && panelStack.length && NAV_PANELS.has(state.panel)) panelBack();
@@ -6917,23 +7044,69 @@ const scenes = {
     draw() {
       scenes.play.draw(); ui = { buttons: [], named: {} };
       ctx.fillStyle = 'rgba(10,14,20,0.7)'; ctx.fillRect(0, 0, W, H);
-      textO('Pausa', W / 2, 140, 64, '#f2c230'); // the pause menu is kept above the bar of buttons at the bottom of the screen
-      text('La fabbrica è salvata automaticamente.', W / 2, 196, 20, '#e6e1d3');
-      button('Riprendi (P)', W / 2 - 150, 232, 300, 64, () => { scene = 'play'; confirmNew = 0; }, { size: 24, name: 'resume' });
-      button('Menu principale', W / 2 - 150, 308, 300, 54, () => { save(); state.panel = null; state.mg = null; SAVE_KEY = MAIN_KEY; scene = 'title'; confirmNew = 0; } /* the title then offers your real game, or the trial */, { size: 18, color: '#e6e1d3', name: 'mainMenu' });
-      button(confirmNew ? 'Sicuro? Tocca ancora' : 'Ricomincia da zero (N)', W / 2 - 150, 374, 300, 54, newGameFromPause, { size: 18, color: '#ff8a7a', name: 'restart' });
-      button('Salvataggio: copia o carica', W / 2 - 150, 440, 300, 48, openSaveBox, { size: 16, color: '#bfe3ff', name: 'saveBox' });
-      button('Guida video', W / 2 - 150, 496, 300, 48, openVideo, { size: 16, color: '#ffe08a', name: 'videoGuide' });
-      text(muted ? 'Audio: spento (M)' : 'Audio: acceso (M)', W / 2, 570, 16, '#cfd6dd');
+      textO('Pausa', W / 2, 114, 52, '#f2c230'); // the pause menu is kept above the bar of buttons at the bottom of the screen
+      text(`La fabbrica è salvata · Difficoltà ${(DIFF[state.diff] || DIFF.media).name} (non si cambia)`, W / 2, 152, 17, '#e6e1d3');
+      button('Riprendi (P)', W / 2 - 150, 176, 300, 60, () => { scene = 'play'; confirmNew = 0; }, { size: 24, name: 'resume' });
+      button('Salvataggio: copia o carica', W / 2 - 150, 252, 300, 48, openSaveBox, { size: 16, color: '#bfe3ff', name: 'saveBox' });
+      button('Guida video', W / 2 - 150, 308, 300, 48, openVideo, { size: 16, color: '#ffe08a', name: 'videoGuide' });
+      button('Menu principale', W / 2 - 150, 364, 300, 50, () => { save(); state.panel = null; state.mg = null; SAVE_KEY = MAIN_KEY; scene = 'title'; confirmNew = 0; } /* the title then offers your real game, or the trial */, { size: 18, color: '#e6e1d3', name: 'mainMenu' });
+      button(confirmNew ? 'Sicuro? Tocca ancora' : 'Ricomincia da zero (N)', W / 2 - 150, 452, 300, 46, newGameFromPause, { size: 17, color: '#ff8a7a', name: 'restart' }); // the one button that wipes the game sits alone at the bottom, away from Riprendi
+      button(ACC.slow ? 'Ago lento: sì' : 'Ago lento: no', W / 2 - 150, 520, 146, 40, () => setAcc('slow'), { size: 14, color: ACC.slow ? '#7ef0a0' : '#e6e1d3', name: 'accSlow' });
+      button(ACC.calm ? 'Senza tempo: sì' : 'Senza tempo: no', W / 2 + 4, 520, 146, 40, () => setAcc('calm'), { size: 14, color: ACC.calm ? '#7ef0a0' : '#e6e1d3', name: 'accCalm' });
+      text('Ago lento: il quadrante va a metà velocità. Senza tempo: gli errori non costano secondi.', W / 2, 576, 13, '#cfd6dd');
+      text(muted ? 'Audio: spento (M)' : 'Audio: acceso (M)', W / 2, 598, 15, '#cfd6dd');
     },
   },
 };
+
+// ---- The company can close (hard levels): fixed costs each month, wages and old debts first; unpaid months pile up and too many close it ----
+function unsoldValue() { return state.buildings.reduce((a, b) => a + Object.values(storeOf(b)).reduce((x, t) => x + (t.v || 0), 0), 0); }
+function overhead() { // the month's fixed costs: rent for each site plus a share of the machines' value (upkeep, insurance, depreciation): a big idle factory costs more than it earns
+  const D = DIFF[state.diff] || DIFF.media; if (!D.fixed) return 0;
+  return Math.round(D.fixed * state.buildings.length + (D.rate || 0) * allMachines().reduce((a, m) => a + mcfg('cost', m.type), 0) + (D.share || 0) * (state.lastMonth || 0));
+}
+function monthEnd() {
+  const D = DIFF[state.diff] || DIFF.media; if (!D.strikes) return;
+  const fixed = overhead(); state.lastMonth = Math.max(0, (state.earned || 0) - (state.earnedAt || 0)); state.earnedAt = state.earned;
+  const owed = fixed + (state.debt || 0), paid = Math.min(owed, Math.max(0, state.coins));
+  state.lastCost = fixed; state.coins -= paid; book(null, 'fixed', paid); state.debt = Math.round(owed - paid) + (state.wageShort || 0); state.wageShort = 0;
+  if (state.debt > 0) {
+    state.strikes = (state.strikes || 0) + 1;
+    if (state.strikes >= D.strikes) return failCompany();
+    showBanner('Mese in rosso!', `Debiti ${fmt(state.debt)} monete${unsoldValue() ? ` · pezzi invenduti in magazzino: ${fmt(unsoldValue())}` : ''}: ${D.strikes - state.strikes === 1 ? 'al prossimo mese in rosso' : 'ancora ' + (D.strikes - state.strikes) + ' mesi e'} la ditta chiude`, '#ff8a7a', true); toast('Mese in rosso: vendi i pezzi e ordina le barre', '#ff8a7a'); sfx.wrong();
+  } else { state.strikes = 0; if (fixed && !state.skip) toast(`Spese fisse del mese: -${fmt(paid)} monete`, '#ffe08a'); }
+}
+function monthWarn() { // ten days before the month ends: if the cash would not cover the costs, say how much is missing
+  const D = DIFF[state.diff] || DIFF.media; if (!D.strikes) return;
+  const need = overhead() + (state.debt || 0), miss = Math.round(need - Math.max(0, state.coins));
+  if (miss > 0) { showBanner('Spese in arrivo!', `Tra 10 giorni servono ${fmt(need)} monete: ti mancano ${fmt(miss)}${unsoldValue() ? ` · hai pezzi invenduti per ${fmt(unsoldValue())}` : ''}`, '#ffb35b', true); toast(`Spese tra 10 giorni: ti mancano ${fmt(miss)} monete`, '#ffb35b'); }
+}
+function failCompany() {
+  state.failed = true; state.panel = null; state.mg = null; state.skip = null; state.placing = null; state.tool = null;
+  state.board = boardRecord(true); wipeSave(); scene = 'fail'; sfx.wrong();
+}
+// ---- Classifica: kept on this device, one list per difficulty, the best ten runs by total coins earned ----
+const BOARD_KEY = 'wl_board';
+function boardGet() { try { const d = JSON.parse(storeGet(BOARD_KEY) || '{}'); return d && typeof d === 'object' ? d : {}; } catch (_) { return {}; } }
+function netWorth() { return Math.round(Math.max(0, state.coins) + allMachines().reduce((a, m) => a + mcfg('cost', m.type) * tune.sellRefund, 0) + unsoldValue() - (state.debt || 0)); }
+function boardRecord(over) { // called every morning and when the company closes; returns the place in the list (1 = best) or 0 when the run is not ranked
+  if (!state || SAVE_KEY !== MAIN_KEY || !state.runId || dayNum() < 7 || !(state.earned > 0)) return 0; // a run that never really started is not ranked
+  if (state.assist && (state.diff === 'difficile' || state.diff === 'estrema')) return 0; // slow needle / no time: kept out of the hard lists
+  const B = boardGet(), L = B[state.diff] || (B[state.diff] = []), e = { id: state.runId, score: netWorth(), day: dayNum(), level: state.level, over: !!over, assist: !!state.assist };
+  const i = L.findIndex(x => x.id === e.id); if (i >= 0) L[i] = e; else L.push(e);
+  L.sort((a, b) => b.score - a.score); B[state.diff] = L.slice(0, 10); storeSet(BOARD_KEY, JSON.stringify(B));
+  return B[state.diff].findIndex(x => x.id === e.id) + 1;
+}
+function beginNew(id) { // the chosen difficulty starts a brand-new company
+  SAVE_KEY = MAIN_KEY; wipeSave(); NEWDIFF = DIFF[id] ? id : 'media'; reset(TITLE_WS || undefined); TITLE_WS = 0;
+  state.runId = Date.now(); state.assist = ACC.slow || ACC.calm; state.introT = 0; scene = 'intro'; startAudio();
+}
 function newGameFromPause() {
   if (!confirmNew) { confirmNew = 1; return; }
-  confirmNew = 0; wipeSave(); reset(); scene = 'play'; toast('Nuova fabbrica!', '#7ef0a0');
+  confirmNew = 0; SAVE_KEY = MAIN_KEY; scene = 'diffpick'; // the new game asks for its difficulty; the old save is wiped only when one is chosen
 }
 function startSandbox() { // a trial game with everything: top level, all five sites, every skill, full warehouses, plenty of money
-  SAVE_KEY = TEST_KEY; reset();
+  SAVE_KEY = TEST_KEY; NEWDIFF = 'media'; reset();
   state.level = tune.maxLevel; state.xp = levelXp(tune.maxLevel); crewSync();
   state.coins = 5000000; state.tokens = 10; state.goal = GOALS.length; state.welcome = 0; state.entered = true;
   for (const k of Object.keys(state.tools)) state.tools[k] = toolTop();
@@ -6949,8 +7122,8 @@ function startSandbox() { // a trial game with everything: top level, all five s
 function startGame(cont) {
   SAVE_KEY = MAIN_KEY;
   if (cont && hasSave()) { if (!load()) { reset(); state.introT = 0; scene = 'intro'; startAudio(); return; } scene = 'play'; startAudio(); return; }
-  if (!cont && hasSave()) { if (!confirmNew) { confirmNew = 1; return; } confirmNew = 0; wipeSave(); }
-  reset(TITLE_WS || undefined); TITLE_WS = 0; state.introT = 0; scene = 'intro'; startAudio(); if (!storeGet(VIDEO_KEY)) openVideo();
+  if (!cont && hasSave()) { if (!confirmNew) { confirmNew = 1; return; } confirmNew = 0; }
+  scene = 'diffpick'; return; // // the tutorial video is only played from the 'Guida video' button (title and pause menu): it no longer opens by itself over the intro
 }
 function pickButton(x, y) { // the button a tap at (x, y) means: the top one under the finger; on a phone a small button also takes a tap that lands just beside it (the nearest one when several do)
   const near = [], inside = b => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h; let cover = null;

@@ -5,40 +5,39 @@
 import json, subprocess, sys
 V, M = sys.argv[1], sys.argv[2]
 m = {k: t for t, k in json.load(open(M))}
-# (from mark, to mark, offset a, offset b, speed): the recording's seconds that make each part of the video (60 s: the basics, explained step by step)
-parts = [('title', 'play', -1.6, 0, 1.3), ('play', 'store', 0, 0, 1.6), ('store', 'store done', 0, 0, 0.5), ('store done', 'placed', 0, 0, 0.8), ('placed', 'placed', 0, 1.6, 0.65), ('built', 'selling', -0.2, 0, 1.4),
-         ('selling', 'office done', 0, 0, 1.0), ('office done', 'recipes', 0, 0, 1.0), ('recipes', 'recipes done', 0, 0, 1.0), ('recipes done', 'schema', 0, 0, 1.0), ('schema', 'schema done', 0, 0, 1.0), ('schema done', 'end', 0, 0, 1.0)]
+# (from mark, to mark, offset a, offset b, speed, hold): the recording's seconds that make each part of the video, slowed down, each key moment held as a still frame for 'hold' seconds (about 100 s: the basics, explained step by step)
+parts = [('title', 'play', -1.6, 0, 0.9, 1.0), ('play', 'store', 0, 0, 0.9, 2.5), ('store', 'store done', 0, 0, 0.45, 1.5), ('store done', 'placed', 0, 0, 0.6, 2.5), ('placed', 'placed', 0, 1.6, 0.6, 1.5), ('built', 'selling', -0.2, 0, 1.1, 1.0),
+         ('selling', 'office done', 0, 0, 0.75, 1.5), ('office done', 'recipes', 0, 0, 0.8, 0), ('recipes', 'recipes done', 0, 0, 0.75, 1.5), ('recipes done', 'schema', 0, 0, 0.8, 0), ('schema', 'schema done', 0, 0, 0.7, 1.5), ('schema done', 'end', 0, 0, 0.75, 3.0)]
 segs, t = [], 0.0
-for i, (a, b, oa, ob, sp) in enumerate(parts):
-    s0, s1 = m[a] + oa, m[b] + ob; d = (s1 - s0) / sp; segs.append((round(t, 3), round(t + d, 3), s0, s1, sp)); t += d
+for i, (a, b, oa, ob, sp, hold) in enumerate(parts):
+    s0, s1 = m[a] + oa, m[b] + ob; d = (s1 - s0) / sp + hold; segs.append((round(t, 3), round(t + d, 3), s0, s1, sp, hold)); t += d
 TOTAL = round(t, 1)
-fc = ';'.join(f"[0:v]trim=start={s0}:end={s1},setpts=(PTS-STARTPTS)/{sp}[v{i}]" for i, (_, _, s0, s1, sp) in enumerate(segs)) + ';' + ''.join(f'[v{i}]' for i in range(len(segs))) + f"concat=n={len(segs)}:v=1:a=0,fps=30,format=yuv420p[out]"
+fc = ';'.join(f"[0:v]trim=start={s0}:end={s1},setpts=(PTS-STARTPTS)/{sp}" + (f",tpad=stop_mode=clone:stop_duration={hold}" if hold else '') + f"[v{i}]" for i, (_, _, s0, s1, sp, hold) in enumerate(segs)) + ';' + ''.join(f'[v{i}]' for i in range(len(segs))) + f"concat=n={len(segs)}:v=1:a=0,fps=30,format=yuv420p[out]"
 subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', V, '-filter_complex', fc, '-map', '[out]', '-c:v', 'libx264', '-crf', '19', '-preset', 'medium', '-movflags', '+faststart', 'assets/gameplay.mp4'], check=True)
-def fx(s): # a time of the recording -> a time of the video
-    for st, en, a, b, sp in segs:
-        if a - 1e-6 <= s <= b + 1e-6: return round(st + (s - a) / sp, 2)
+def fx(s, end=False): # a time of the recording -> a time of the video; the end of a caption that stops where a part stops also covers that part's still frame
+    for st, en, a, b, sp, hold in segs:
+        if a - 1e-6 <= s <= b + 1e-6: return round(st + (s - a) / sp + (hold if end and s >= b - 0.15 else 0), 2)
     return None
 # captions: (from mark, offset, to mark, offset, step number or None, text); the words are for a child
 caps = [
-  ('title', -1.5, 'play', -0.1, None, "Tocca Gioca e vai nella tua fabbrica!"),
-  ('play', 0.1, 'zoomed', 0.0, None, "Pizzica con due dita per avvicinarti"),
-  ('zoomed', 0.2, 'store', -0.1, None, "Ecco il capannone: qui si lavora"),
-  ('store', 0.1, 'store done', 0.0, 1, "Il MAGAZZINO è lo scaffale: ci stanno le barre di ferro e i pezzi finiti"),
-  ('store done', 0.1, 'buy', 0.5, 2, "Il NEGOZIO: compra una macchina"),
-  ('buy', 0.55, 'placed', -0.05, 2, "e mettila dove vuoi nel capannone"),
-  ('placed', 0.1, 'placed', 1.6, None, "Poi la monti con un piccolo gioco: la guida te lo spiega"),
-  ('built', 0.1, 'selling', 0.0, None, "Un operaio si siede e la macchina lavora da sola: arrivano le monete!"),
-  ('selling', 0.2, 'office', 3.3, 3, "L'UFFICIO ACQUISTI: qui compri il ferro (le barre) per lavorare"),
-  ('office', 3.4, 'office done', -0.2, 3, "Scegli il fornitore, premi + per quante barre, poi Ordina: arriva un camion"),
-  ('office done', 0.1, 'recipes', 4.7, 4, "Il RICETTARIO: dice quali macchine usare, e in che ordine, per fare un pezzo"),
-  ('recipes', 4.8, 'recipes done', -0.2, 4, "Tocca Avvia: la LINEA parte e fa il pezzo"),
-  ('recipes done', 0.1, 'schema done', -0.1, 5, "Lo SCHEMA è la mappa della fabbrica: magazzino, macchine e linea che lavora"),
-  ('schema done', 0.1, 'end', -1.5, 6, "La SQUADRA: l'operatore usa la macchina, il magazziniere porta i pezzi"),
-  ('end', -1.4, 'end', 0.0, None, "Ora tocca a te: buon lavoro!"),
+  ('title', -1.5, 'play', -0.1, None, "Benvenuto! Tocca GIOCA per entrare nella tua fabbrica"),
+  ('play', 0.1, 'store', -0.1, None, "Pizzica lo schermo con due dita per avvicinarti. Questo è il tuo capannone: qui si lavora"),
+  ('store', 0.1, 'store done', 0.0, 1, "Il MAGAZZINO è lo scaffale: qui stanno le barre di ferro e i pezzi finiti"),
+  ('store done', 0.1, 'buy', 0.5, 2, "Apri il NEGOZIO: qui compri le macchine con le monete"),
+  ('buy', 0.55, 'placed', -0.05, 2, "Scegli una macchina e appoggiala dove vuoi nel capannone"),
+  ('placed', 0.1, 'placed', 1.6, None, "Poi si monta con un piccolo gioco: la guida ti spiega come si fa"),
+  ('built', 0.1, 'selling', 0.0, None, "Un operaio si siede alla macchina e lavora da solo: i pezzi venduti portano monete!"),
+  ('selling', 0.2, 'office', 3.3, 3, "L'UFFICIO ACQUISTI: qui compri il ferro (le barre) che serve per lavorare"),
+  ('office', 3.4, 'office done', -0.2, 3, "Scegli il fornitore, premi + per le barre che vuoi, poi premi Ordina: arriva un camion"),
+  ('office done', 0.1, 'recipes', 4.7, 4, "Il RICETTARIO dice quali macchine usare, e in che ordine, per fare un pezzo"),
+  ('recipes', 4.8, 'recipes done', -0.2, 4, "Premi Avvia: nasce una LINEA e la fabbrica comincia a fare il pezzo"),
+  ('recipes done', 0.1, 'schema done', -0.1, 5, "Lo SCHEMA è la mappa della fabbrica: magazzino, macchine e linea che sta lavorando"),
+  ('schema done', 0.1, 'end', -2.5, 6, "La SQUADRA: l'operatore usa la macchina, il magazziniere porta barre e pezzi"),
+  ('end', -2.4, 'end', 0.0, None, "Ora tocca a te: costruisci, produci e fai crescere la fabbrica. Buon lavoro!"),
 ]
 C = []
 for a, oa, b, ob, n, t_ in caps:
-    x0, x1 = fx(m[a] + oa), fx(m[b] + ob)
+    x0, x1 = fx(m[a] + oa), fx(m[b] + ob, True)
     if x0 is None or x1 is None or x1 - x0 < 0.6: print('skipped caption', t_, x0, x1); continue
     C.append((x0, x1, n, t_))
 css = """

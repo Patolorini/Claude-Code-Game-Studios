@@ -296,3 +296,11 @@ Nessun fallimento *(you said)*. La sfida è di ottimizzazione: verso il 3°-5° 
 (After play) Telefono: testi della barra in alto e del Menu più piccoli, orologio e data nelle loro caselle (iterazione 159).
 
 (After play) Il click sull'immagine del rack ora prende sempre (area con margine per il dito, davanti/dietro alle macchine) (iterazione 160).
+
+(After play) Il video guida non parte più da solo sopra l intro (resta il tasto Guida video); il primo giorno c è una commessa facile; Obiettivo con barra di avanzamento; un solo tocco per iniziare un minigioco; orologio fermo durante i minigiochi; Esc chiude prima selettori e Città; Ricomincia da zero isolato nella Pausa (iterazione 161).
+
+(After play) Il video tutorial dura 105 secondi invece di 60: più lento, con pause sui momenti chiave e didascalie più lunghe e chiare.
+
+(After play) Ordine del giorno ogni mattina (6/12/18 pezzi, senza scadenza), Ago lento e Senza tempo nel menu Pausa, Ricettario più corto, il prossimo tasto da toccare lampeggia, la guida video ha un tasto per argomento.
+
+(After play) Quattro difficoltà scelte a inizio partita (non si cambiano): in Difficile ed Estrema riordino e vendita a mano, spese fisse ogni mese e la ditta può chiudere; classifica locale per difficoltà.

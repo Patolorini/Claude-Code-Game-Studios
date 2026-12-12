@@ -10,7 +10,7 @@ const { chromium } = require('playwright');
   await p.evaluate(() => { state.howSeen = []; const m = makeMachine(Object.keys(MACH)[0], 0, 0, 0, 998, 1, [80, null, null], null); m.techTried = true; startBuild(m); }); await p.waitForTimeout(500);
   const out = ['open: ' + await p.evaluate(() => state.mg.step)];
   await tap('howOk'); out.push('after Ho capito: ' + await p.evaluate(() => state.mg.step));
-  await tap('start'); out.push('after Inizia: ' + await p.evaluate(() => state.mg.step + ' dials ' + (state.mg.dials || []).length));
+  out.push('one tap starts the game (no second Inizia): ' + await p.evaluate(() => state.mg.step + ' dials ' + (state.mg.dials || []).length));
   await p.evaluate(() => { state.mg = null; startBuild(makeMachine(Object.keys(MACH)[0], 0, 0, 0, 997, 1, [80, null, null], null), true); }); await p.waitForTimeout(400);
   out.push('next time: ' + await p.evaluate(() => state.mg.step) + ', saved ' + await p.evaluate(() => (wlParse(localStorage.getItem(SAVE_KEY)) || {}).howSeen));
   console.log(out.join('\n'), '\nERR', errs); await b.close();
