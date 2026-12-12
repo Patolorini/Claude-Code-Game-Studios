@@ -1,0 +1,21 @@
+{"darkMs":22.4,"withNeighbourhoodMs":18.8} ERR []
+== qa.js
+sandbox skills -> ok
+ERRORS 0
+== qa2.js
+ERRORS 0 
+== vis.t.js
+{"site":"Grande stabilimento","stage":4,"issues":{}}
+ERR []
+== walls.t.js
+{}
+ERR []
+== off.t.js
+ERR []
+== glass.t.js
+{"samples":54327,"nearGlass":0,"inPot":0,"worst":0.30070114973932505,"eg":[]} ERR []
+== preload.t.js
+listed 197 asked 197 pending 0 bad [] not listed [] listed but gone [] ERR []
+== ground.t.js
+}
+ERR []

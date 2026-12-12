@@ -1,0 +1,7 @@
+package: name='com.worklinefactory.game' versionCode='1' versionName='1.0' platformBuildVersionName='14' platformBuildVersionCode='34' compileSdkVersion='34' compileSdkVersionCodename='14'
+sdkVersion:'22'
+targetSdkVersion:'34'
+application-label:'Workline Factory'
+apk bytes 21809528, pictures inside: 165
+galaxy-s6 scene after tap: intro town fps while panning: 29 errors: []
+iphone-6s scene after tap: intro town fps while panning: 29 errors: []

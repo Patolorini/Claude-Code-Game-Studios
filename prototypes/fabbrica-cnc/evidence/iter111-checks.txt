@@ -1,0 +1,10 @@
+World overlap check (iter111-world-overlap-check.js), 10 worlds, before the fix:
+ field x works 43, field x saw 21, farm x field 64, field x field 23, farm x works 7, hamlet x park 5, hamlet x saw 2, hamlet x works 2,
+ hamlet x house 3, farm x saw 3, farm x gantry 1, containers x hamlet 1, house on dirt road 8, house on railway 9, site on dirt road 5,
+ park on dirt road 4, hall on dirt road 5, hamlet on street 4
+After the fix, 30 worlds: {} (nothing overlaps)
+
+Shimmer check (iter111-shimmer-check.js): mean change of the picture after moving the view 1 pixel, fields south-west of town
+ before (no mipmaps, no pixel snap): zoom 0.3 12.33, zoom 0.45 11.96, zoom 0.7 10.03
+ mipmaps only:                        zoom 0.3 5.46,  zoom 0.45 4.87,  zoom 0.7 5.70
+ mipmaps + view on whole pixels:      zoom 0.3 0.12,  zoom 0.45 0.0,   zoom 0.7 0.0

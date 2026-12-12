@@ -1,0 +1,1 @@
+{"start":{"x":960,"y":864,"z":0.63},"afterDrag":{"x":960,"y":864,"z":0.63},"fitsAtStart":true,"minZoom":{"x":960,"y":864,"z":0.625},"zoomedCorner":{"insideX":true,"insideY":true},"car":{"c":20.18,"r":-5.710999999999991,"n":167},"ERR":[]}

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1280, height=720" />
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+<style>
+:root { --ground:#0d1222; --ink:#fff7e0; --gold:#f2c230; --font-display:'Montserrat', sans-serif; }
+* { margin:0; padding:0; box-sizing:border-box; }
+html, body { margin:0; width:1280px; height:720px; overflow:hidden; background:var(--ground); }
+#root { position:absolute; left:0; top:0; width:1280px; height:720px; background:radial-gradient(ellipse at 50% 30%, #1d2646 0%, #0d1222 75%); font-family:var(--font-display); color:var(--ink); }
+#phone { position:absolute; left:40px; top:20px; width:1200px; height:556px; border-radius:44px; background:#04060c; border:3px solid #2c3658; box-shadow:0 14px 50px rgba(0,0,0,0.6); }
+#screen { position:absolute; left:12px; top:12px; width:1176px; height:530px; border-radius:30px; overflow:hidden; background:#000; }
+#game { position:absolute; left:0; top:0; width:1176px; height:530px; object-fit:cover; }
+.cap { position:absolute; left:60px; right:60px; top:592px; height:112px; display:flex; align-items:center; justify-content:center; gap:20px; font-weight:700; font-size:37px; line-height:1.2; text-align:center; }
+.cap .n { flex:none; width:58px; height:58px; border-radius:50%; background:var(--gold); color:#2b2410; font-weight:900; font-size:35px; display:flex; align-items:center; justify-content:center; }
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="104.7" data-width="1280" data-height="720">
+<div id="phone"><div id="screen"><video id="game" class="clip" data-start="0" data-duration="104.7" data-track-index="0" src="assets/gameplay.mp4" muted playsinline></video></div></div>
+<div id="c0" class="clip cap" data-start="0.11" data-duration="5.75" data-track-index="2"><div class="t">Benvenuto! Tocca GIOCA per entrare nella tua fabbrica</div></div>
+<div id="c1" class="clip cap" data-start="6.08" data-duration="5.69" data-track-index="2"><div class="t">Pizzica lo schermo con due dita per avvicinarti. Questo è il tuo capannone: qui si lavora</div></div>
+<div id="c2" class="clip cap" data-start="12.1" data-duration="8.3" data-track-index="2"><div class="n">1</div><div class="t">Il MAGAZZINO è lo scaffale: qui stanno le barre di ferro e i pezzi finiti</div></div>
+<div id="c3" class="clip cap" data-start="20.57" data-duration="3.46" data-track-index="2"><div class="n">2</div><div class="t">Apri il NEGOZIO: qui compri le macchine con le monete</div></div>
+<div id="c4" class="clip cap" data-start="24.12" data-duration="3.91" data-track-index="2"><div class="n">2</div><div class="t">Scegli una macchina e appoggiala dove vuoi nel capannone</div></div>
+<div id="c5" class="clip cap" data-start="28.28" data-duration="4.0" data-track-index="2"><div class="t">Poi si monta con un piccolo gioco: la guida ti spiega come si fa</div></div>
+<div id="c6" class="clip cap" data-start="32.56" data-duration="15.38" data-track-index="2"><div class="t">Un operaio si siede alla macchina e lavora da solo: i pezzi venduti portano monete!</div></div>
+<div id="c7" class="clip cap" data-start="48.2" data-duration="7.39" data-track-index="2"><div class="n">3</div><div class="t">L'UFFICIO ACQUISTI: qui compri il ferro (le barre) che serve per lavorare</div></div>
+<div id="c8" class="clip cap" data-start="55.72" data-duration="9.3" data-track-index="2"><div class="n">3</div><div class="t">Scegli il fornitore, premi + per le barre che vuoi, poi premi Ordina: arriva un camion</div></div>
+<div id="c9" class="clip cap" data-start="66.91" data-duration="8.18" data-track-index="2"><div class="n">4</div><div class="t">Il RICETTARIO dice quali macchine usare, e in che ordine, per fare un pezzo</div></div>
+<div id="c10" class="clip cap" data-start="75.22" data-duration="5.87" data-track-index="2"><div class="n">4</div><div class="t">Premi Avvia: nasce una LINEA e la fabbrica comincia a fare il pezzo</div></div>
+<div id="c11" class="clip cap" data-start="82.98" data-duration="10.61" data-track-index="2"><div class="n">5</div><div class="t">Lo SCHEMA è la mappa della fabbrica: magazzino, macchine e linea che sta lavorando</div></div>
+<div id="c12" class="clip cap" data-start="93.87" data-duration="4.45" data-track-index="2"><div class="n">6</div><div class="t">La SQUADRA: l'operatore usa la macchina, il magazziniere porta barre e pezzi</div></div>
+<div id="c13" class="clip cap" data-start="98.46" data-duration="6.2" data-track-index="2"><div class="t">Ora tocca a te: costruisci, produci e fai crescere la fabbrica. Buon lavoro!</div></div>
+</div>
+<script>
+const tl = gsap.timeline({ paused: true });
+tl.fromTo("#c0 .t", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.3, ease: "power2.out" }, 0.11);
+tl.fromTo("#c1 .t", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.3, ease: "power2.out" }, 6.08);
+tl.fromTo("#c2 .t", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.3, ease: "power2.out" }, 12.1);
+tl.fromTo("#c2 .n", { scale: 0.6, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.3, ease: "back.out(2)" }, 12.1);
+tl.fromTo("#c3 .t", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.3, ease: "power2.out" }, 20.57);
+tl.fromTo("#c3 .n", { scale: 0.6, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.3, ease: "back.out(2)" }, 20.57);
+tl.fromTo("#c4 .t", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.3, ease: "power2.out" }, 24.12);
+tl.fromTo("#c4 .n", { scale: 0.6, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.3, ease: "back.out(2)" }, 24.12);
+tl.fromTo("#c5 .t", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.3, ease: "power2.out" }, 28.28);
+tl.fromTo("#c6 .t", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.3, ease: "power2.out" }, 32.56);
+tl.fromTo("#c7 .t", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.3, ease: "power2.out" }, 48.2);
+tl.fromTo("#c7 .n", { scale: 0.6, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.3, ease: "back.out(2)" }, 48.2);
+tl.fromTo("#c8 .t", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.3, ease: "power2.out" }, 55.72);
+tl.fromTo("#c8 .n", { scale: 0.6, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.3, ease: "back.out(2)" }, 55.72);
+tl.fromTo("#c9 .t", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.3, ease: "power2.out" }, 66.91);
+tl.fromTo("#c9 .n", { scale: 0.6, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.3, ease: "back.out(2)" }, 66.91);
+tl.fromTo("#c10 .t", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.3, ease: "power2.out" }, 75.22);
+tl.fromTo("#c10 .n", { scale: 0.6, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.3, ease: "back.out(2)" }, 75.22);
+tl.fromTo("#c11 .t", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.3, ease: "power2.out" }, 82.98);
+tl.fromTo("#c11 .n", { scale: 0.6, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.3, ease: "back.out(2)" }, 82.98);
+tl.fromTo("#c12 .t", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.3, ease: "power2.out" }, 93.87);
+tl.fromTo("#c12 .n", { scale: 0.6, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.3, ease: "back.out(2)" }, 93.87);
+tl.fromTo("#c13 .t", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.3, ease: "power2.out" }, 98.46);
+window.__timelines["main"] = tl;
+tl.seek(0);
+</script>
+</body>
+</html>

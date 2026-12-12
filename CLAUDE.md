@@ -79,3 +79,7 @@ elsewhere in the repo, so they are restated here rather than lost:
 - **Helpers in `.claude/scripts/` emit observations, never verdicts.** A script
   that scores or judges will eventually contradict a mode or override it cannot
   see. (Cited by `artifact-check.sh` and `adr-dep-graph.sh`.)
+
+## Reply Style
+
+Use the `caveman` skill (`.claude/skills/caveman/SKILL.md`) by default, from the first reply of every session, until the user says "stop caveman" or "normal mode". Commits, code comments and docs stay in normal prose (the skill's own rule).

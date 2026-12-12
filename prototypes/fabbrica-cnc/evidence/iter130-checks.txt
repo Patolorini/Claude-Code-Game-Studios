@@ -1,0 +1,17 @@
+out cleared ["6.7"]
+{"out":true,"cur":true,"since":1.6} {"carry":true,"path":13} ERR []
+== qa.js
+sandbox skills -> ok
+ERRORS 0
+== qa2.js
+ERRORS 0 
+== vis.t.js
+{"site":"Grande stabilimento","stage":4,"issues":{}}
+ERR []
+== walls.t.js
+{}
+ERR []
+== off.t.js
+ERR []
+== preload.t.js
+listed 201 asked 201 pending 0 bad [] not listed [] listed but gone [] ERR []

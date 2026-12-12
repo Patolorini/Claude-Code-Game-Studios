@@ -1,0 +1,20 @@
+== run-all.sh
+ok   qa.js: sandbox skills -> ok ERRORS 0 
+ok   qa2.js: ERRORS 0  
+ok   vis.t.js: {"site":"Grande stabilimento","stage":4,"issues":{}} ERR [] 
+ok   walls.t.js: } ERR [] 
+ok   off.t.js: ERR [] 
+ok   preload.t.js: listed 201 asked 201 pending 0 bad [] not listed [] listed but gone [] ERR [] 
+
+== jobprio.t.js (old)
+accept {"before": "TF", "lines": "TF", "paused": "", "active": "TL", "tl": false}
+after the job ends {"sold": 2, "jobsLeft": 0, "jobsDone": 1, "lines": "TF", "paused": "-", "coins": 4999062}
+haul order {'to': 'T', 'line': 2, 'jobLine': 3}
+betterLine on a job line []
+no machine for the job {'lines': 'TF', 'paused': 0}
+== jobprio.t.js (new)
+accept {"before": "TF", "lines": "TL*", "paused": "TF", "active": "TL", "tl": true}
+after the job ends {"sold": 3, "jobsLeft": 0, "jobsDone": 1, "lines": "TF", "paused": "-", "coins": 4999112}
+haul order {'to': 'L', 'line': 5, 'jobLine': 5}
+betterLine on a job line [None]
+no machine for the job {'lines': 'TF', 'paused': 0}

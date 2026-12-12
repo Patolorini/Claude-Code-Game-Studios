@@ -1,0 +1,50 @@
+{"strips":26,"worstBefore":{"feetJump":6.5,"slide":0.9,"startStopSize":4.5,"startStopFeet":2.5},"worstNow":{"feetJump":0,"slide":0.2,"startStopSize":0.5,"startStopFeet":0}} 
+(in screen pixels for a person 50 px tall)
+walk_build0.png: feet jump 6.5 -> 0.0 px, body slide 0.5 -> 0.1, size change at start/stop 3.5 -> 0.0, feet change at start/stop 1.0 -> 0.0
+walk_build1.png: feet jump 2.5 -> 0.0 px, body slide 0.6 -> 0.1, size change at start/stop 2.0 -> 0.5, feet change at start/stop 0.0 -> 0.0
+walk_clerk0.png: feet jump 2.0 -> 0.0 px, body slide 0.2 -> 0.1, size change at start/stop 3.5 -> 0.0, feet change at start/stop 1.5 -> 0.0
+walk_clerk1.png: feet jump 1.5 -> 0.0 px, body slide 0.2 -> 0.2, size change at start/stop 4.5 -> 0.0, feet change at start/stop 2.5 -> 0.0
+walk_it0.png: feet jump 5.0 -> 0.0 px, body slide 0.8 -> 0.1, size change at start/stop 3.5 -> 0.0, feet change at start/stop 1.5 -> 0.0
+walk_it1.png: feet jump 3.0 -> 0.0 px, body slide 0.2 -> 0.1, size change at start/stop 1.5 -> 0.0, feet change at start/stop 0.5 -> 0.0
+walk_mag0.png: feet jump 3.5 -> 0.0 px, body slide 0.3 -> 0.1, size change at start/stop 2.0 -> 0.0, feet change at start/stop 1.0 -> 0.0
+walk_mag1.png: feet jump 2.5 -> 0.0 px, body slide 0.8 -> 0.1, size change at start/stop 1.0 -> 0.5, feet change at start/stop 0.0 -> 0.0
+walk_noah0.png: feet jump 3.0 -> 0.0 px, body slide 0.8 -> 0.1, size change at start/stop 3.0 -> 0.0, feet change at start/stop 1.0 -> 0.0
+walk_op0.png: feet jump 2.0 -> 0.0 px, body slide 0.9 -> 0.1, size change at start/stop 1.0 -> 0.0, feet change at start/stop 0.5 -> 0.0
+walk_op1.png: feet jump 1.5 -> 0.0 px, body slide 0.6 -> 0.1, size change at start/stop 0.0 -> 0.0, feet change at start/stop 0.0 -> 0.0
+walk_tech0.png: feet jump 3.0 -> 0.0 px, body slide 0.4 -> 0.2, size change at start/stop 2.0 -> 0.0, feet change at start/stop 1.5 -> 0.0
+walk_tech1.png: feet jump 4.5 -> 0.0 px, body slide 0.3 -> 0.1, size change at start/stop 3.0 -> 0.0, feet change at start/stop 1.5 -> 0.0
+walkb_build0.png: feet jump 3.5 -> 0.0 px, body slide 0.7 -> 0.1, size change at start/stop 4.0 -> 0.0, feet change at start/stop 2.0 -> 0.0
+walkb_build1.png: feet jump 1.5 -> 0.0 px, body slide 0.1 -> 0.0, size change at start/stop 0.0 -> 0.0, feet change at start/stop 0.0 -> 0.0
+walkb_clerk0.png: feet jump 2.0 -> 0.0 px, body slide 0.3 -> 0.1, size change at start/stop 2.0 -> 0.0, feet change at start/stop 1.5 -> 0.0
+walkb_clerk1.png: feet jump 2.0 -> 0.0 px, body slide 0.4 -> 0.2, size change at start/stop 0.5 -> 0.5, feet change at start/stop 0.0 -> 0.0
+walkb_it0.png: feet jump 0.5 -> 0.0 px, body slide 0.5 -> 0.2, size change at start/stop 0.0 -> 0.0, feet change at start/stop 0.0 -> 0.0
+walkb_it1.png: feet jump 2.5 -> 0.0 px, body slide 0.2 -> 0.1, size change at start/stop 3.5 -> 0.0, feet change at start/stop 0.0 -> 0.0
+walkb_mag0.png: feet jump 2.5 -> 0.0 px, body slide 0.5 -> 0.0, size change at start/stop 0.0 -> 0.0, feet change at start/stop 0.0 -> 0.0
+walkb_mag1.png: feet jump 2.0 -> 0.0 px, body slide 0.6 -> 0.1, size change at start/stop 1.5 -> 0.5, feet change at start/stop 0.0 -> 0.0
+walkb_noah0.png: feet jump 4.5 -> 0.0 px, body slide 0.3 -> 0.1, size change at start/stop 2.5 -> 0.0, feet change at start/stop 1.5 -> 0.0
+walkb_op0.png: feet jump 4.0 -> 0.0 px, body slide 0.9 -> 0.1, size change at start/stop 3.5 -> 0.0, feet change at start/stop 0.0 -> 0.0
+walkb_op1.png: feet jump 2.0 -> 0.0 px, body slide 0.4 -> 0.1, size change at start/stop 0.0 -> 0.0, feet change at start/stop 0.0 -> 0.0
+walkb_tech0.png: feet jump 3.5 -> 0.0 px, body slide 0.5 -> 0.1, size change at start/stop 1.5 -> 0.0, feet change at start/stop 0.0 -> 0.0
+walkb_tech1.png: feet jump 3.0 -> 0.0 px, body slide 0.2 -> 0.1, size change at start/stop 0.5 -> 0.0, feet change at start/stop 0.0 -> 0.0
+ERR []
+{"walkersSeen":17,"seconds":12,"turnsFrontBack":{"oldRule":27,"now":27},"turnsLeftRight":{"oldRule":22,"now":22},"framesMarkedWalkingButNotMoving":45,"framesWalking":5346} ERR []
+== qa.js
+sandbox -> ["play",50]
+sandbox skills -> ok
+ERRORS 0
+== qa2.js
+ERRORS 0 
+== vis.t.js
+{"site":"Fabbrica moderna","stage":3,"issues":{}}
+{"site":"Grande stabilimento","stage":4,"issues":{}}
+ERR []
+== walls.t.js
+ "eg noah: inside rack": "cellkind rack inShed true walk false hidden null Officina d34 15:45 @0.95,2.50"
+}
+ERR []
+== off.t.js
+ERR []
+== glass.t.js
+{"samples":56078,"nearGlass":0,"inPot":0,"worst":0.30176922818645835,"eg":[]} ERR []
+== preload.t.js
+listed 165 asked 165 pending 0 bad [] not listed [] listed but gone [] ERR []

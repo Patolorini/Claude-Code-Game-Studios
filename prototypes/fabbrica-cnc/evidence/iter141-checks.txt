@@ -1,0 +1,43 @@
+== run-all.sh
+ok   qa.js: sandbox skills -> ok ERRORS 0 
+ok   qa2.js: ERRORS 0  
+ok   vis.t.js: {"site":"Grande stabilimento","stage":4,"issues":{}} ERR [] 
+ok   walls.t.js: {} ERR [] 
+ok   off.t.js: ERR [] 
+ok   preload.t.js: listed 201 asked 201 pending 0 bad [] not listed [] listed but gone [] ERR [] 
+
+== recording marks (seconds)
+[[2.52,"title"],[3.44,"intro"],[5.29,"play"],[7.32,"zoomed"],[8.47,"store"],[10.06,"shop"],[10.75,"buy"],[12.26,"placed"],[14.24,"bolts"],[19.04,"bolts done"],[21.2,"gauges"],[24.37,"gauges done"],[25.71,"built"],[27.36,"speed x3"],[34.8,"selling"],[36.3,"end"]]
+end state: sold 6, goal 5, machine built, operator at work; window 1270x572 touch, Android user agent, no page errors
+
+== viewer test with the new video
+{
+ "beforeStart": {
+  "open": false
+ },
+ "firstGame": {
+  "open": true,
+  "src": "assets/tutorial.mp4",
+  "ready": 4,
+  "t": 2.4,
+  "paused": false,
+  "err": false,
+  "dur": 34.9,
+  "w": 1280
+ },
+ "flagSet": "1",
+ "sceneWhileOpen": "intro",
+ "sceneAfterEnterWhileOpen": "intro",
+ "afterEscape": {
+  "open": false
+ },
+ "titleButton": true,
+ "fromTitle": {
+  "open": true,
+  "src": "assets/tutorial.mp4",
+  "ready": 4,
+  "t": 2.4,
+  "paused": false,
+  "err": false,
+  "dur": 34.9,
+  "w": 1280

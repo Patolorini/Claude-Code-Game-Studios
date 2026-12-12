@@ -1,0 +1,11 @@
+== run-all.sh
+ok   qa.js: sandbox skills -> ok ERRORS 0 
+ok   qa2.js: ERRORS 0  
+ok   vis.t.js: {"site":"Grande stabilimento","stage":4,"issues":{}} ERR [] 
+ok   walls.t.js: {} ERR [] 
+ok   off.t.js: ERR [] 
+ok   preload.t.js: listed 201 asked 201 pending 0 bad [] not listed [] listed but gone [] ERR [] 
+
+== line135.t.js on the game before this iteration (copy): sold in 2 min, job
+old sold after 2 min 2 | last snapshot T: L: F:coTF D: | sold 2 | job piece: coins 10 sold 1 jobDone 1
+new sold after 2 min 21 | last snapshot T:c L: F: D: | sold 21 | job piece: coins 0 sold 0 jobDone 1

@@ -1,0 +1,73 @@
+enter town {"toggleMs":191,"worstFrames":[191,57,23,20]}
+zoom out {"zoomingAvgMs":17.8,"zoomingWorst":69,"atMinZoomAvgMs":17.3,"atMinWorst":71}
+before (iteration 119): entering town 460 ms frame; zooming 53.1 ms a frame average, worst 91
+menu pictures ready after 1605 ms on a slow line; first requests ["menu_town.jpg","menu_factory.jpg","noah1.png","noah0.png"]
+enter town {"layoutReadyBefore":true,"worstFrames":[94,62,20]}
+ERR []
+{
+ "worlds": 60,
+ "buildings": 3481,
+ "drives": 1197,
+ "notReached": 0,
+ "driveUnderBuilding": 0,
+ "driveOnWater": 0,
+ "driveOnRail": 0,
+ "fieldOrFarmOnDrive": 0,
+ "treeOrFlowerOnDrive": 0,
+ "eg": [],
+ "msMax": 128
+} ERR []
+== qa.js
+title -> title
+sandbox -> ["play",50]
+sandbox skills -> ok
+ERRORS 0
+== qa2.js
+ERRORS 0 
+== town.t.js
+{"seed":42,"wet":[],"onRoad":[],"treesWet":0,"bridges":0,"noBridge":0,"jumps":0,"nearFount":2,"deadEnds":0}
+{"seed":1234,"wet":[],"onRoad":[],"treesWet":0,"bridges":0,"noBridge":0,"jumps":0,"nearFount":2,"deadEnds":0}
+{"seed":99991,"wet":[],"onRoad":[],"treesWet":0,"bridges":0,"noBridge":0,"jumps":0,"nearFount":2,"deadEnds":0}
+ERR []
+== vis.t.js
+{"site":"Stabilimento","stage":2,"issues":{}}
+{"site":"Fabbrica moderna","stage":3,"issues":{}}
+{"site":"Grande stabilimento","stage":4,"issues":{}}
+ERR []
+== park.t.js
+{"worlds":20,"park":488,"bad":[]} ERR []
+== fit.t.js
+{"cases":252,"overhang":0,"eg":[]} ERR []
+== world.t.js
+{}
+
+ERR []
+== access.t.js
+ "checked": 469,
+ "far": {},
+ "eg": []
+} ERR []
+== ground.t.js
+ "notDrawn": 0,
+ "examples": []
+}
+ERR []
+== preload.t.js
+listed 165 asked 165 pending 0 bad [] not listed [] listed but gone [] ERR []
+== walls.t.js
+{}
+ERR []
+== off.t.js
+ERR []
+== glass.t.js
+{"samples":52338,"nearGlass":0,"inPot":0,"worst":0.30070114973932505,"eg":[]} ERR []
+== r115/marks.t.js
+{"seed":134623,"linesOnOtherRoad_unfiltered":364,"linesOnOtherRoad_drawn":0,"streetEndsNotMeeting":0}
+{"seed":142542,"linesOnOtherRoad_unfiltered":253,"linesOnOtherRoad_drawn":0,"streetEndsNotMeeting":0}
+{"seed":150461,"linesOnOtherRoad_unfiltered":248,"linesOnOtherRoad_drawn":0,"streetEndsNotMeeting":0}
+ERR []
+== r115/cache.t.js
+{"zoom":0.3,"pan":[200,120],"differingPixels":2,"ofPixels":204000}
+{"zoom":1,"pan":[0,0],"differingPixels":12,"ofPixels":204000}
+{"zoom":1,"pan":[-30,20],"differingPixels":7,"ofPixels":204000}
+ERR []

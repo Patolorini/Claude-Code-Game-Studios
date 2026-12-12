@@ -1,0 +1,83 @@
+pan profile (1280x720 headless), before (iteration 120): zoom 1.6 worst 59 ms, 3 frames over 33 ms; zoom 1.0 worst 36; zoom 0.35 worst 52
+{"zoom":1.6,"avgMs":16.7,"worst":23,"over33":0,"groundRedraws":[2,3,2,2,1,5,1,1,1,2,1,1,1,1,1,2,2,1,1,1],"drawTownAvgMs":1.2}
+{"zoom":1,"avgMs":16.7,"worst":24,"over33":0,"groundRedraws":[2,1,1,1,1,1,1,2,1,1],"drawTownAvgMs":1.1}
+{"zoom":0.6,"avgMs":16.7,"worst":19,"over33":0,"groundRedraws":[],"drawTownAvgMs":1}
+{"zoom":0.35,"avgMs":16.7,"worst":20,"over33":0,"groundRedraws":[],"drawTownAvgMs":1}
+enter town {"toggleMs":274,"worstFrames":[274,54,18,18]}
+zoom out {"zoomingAvgMs":16.7,"zoomingWorst":21,"atMinZoomAvgMs":17.6,"atMinWorst":42}
+{"zoom":1.6,"pxPerFrame":9,"frames":150,"framesWithAGap":0}
+{"zoom":1.6,"pxPerFrame":25,"frames":150,"framesWithAGap":0}
+{"zoom":1,"pxPerFrame":25,"frames":150,"framesWithAGap":0}
+{"zoom":0.6,"pxPerFrame":25,"frames":150,"framesWithAGap":0}
+{"zoom":0.35,"pxPerFrame":25,"frames":150,"framesWithAGap":0}
+{"zoom":0.5,"pan":[0,0],"differingPixels":31,"ofPixels":204000}
+{"zoom":0.5,"pan":[40,0],"differingPixels":31,"ofPixels":204000}
+{"zoom":0.5,"pan":[80,30],"differingPixels":31,"ofPixels":204000}
+{"zoom":0.5,"pan":[-60,-50],"differingPixels":29,"ofPixels":204000}
+{"zoom":0.3,"pan":[0,0],"differingPixels":1,"ofPixels":204000}
+{"zoom":0.3,"pan":[200,120],"differingPixels":5,"ofPixels":204000}
+{"zoom":1,"pan":[0,0],"differingPixels":142,"ofPixels":204000}
+{"zoom":1,"pan":[-30,20],"differingPixels":143,"ofPixels":204000}
+ERR []
+{
+ "worlds": 30,
+ "buildings": 1708,
+ "drives": 601,
+ "notReached": 0,
+ "driveUnderBuilding": 0,
+ "driveOnWater": 0,
+ "driveOnRail": 0,
+ "fieldOrFarmOnDrive": 0,
+ "treeOrFlowerOnDrive": 0,
+ "eg": [],
+ "msMax": 115
+} ERR []
+== qa.js
+title -> title
+sandbox -> ["play",50]
+sandbox skills -> ok
+ERRORS 0
+== qa2.js
+ERRORS 0 
+== town.t.js
+{"seed":42,"wet":[],"onRoad":[],"treesWet":0,"bridges":0,"noBridge":0,"jumps":0,"nearFount":2,"deadEnds":0}
+{"seed":1234,"wet":[],"onRoad":[],"treesWet":0,"bridges":0,"noBridge":0,"jumps":0,"nearFount":2,"deadEnds":0}
+{"seed":99991,"wet":[],"onRoad":[],"treesWet":0,"bridges":0,"noBridge":0,"jumps":0,"nearFount":2,"deadEnds":0}
+ERR []
+== vis.t.js
+{"site":"Stabilimento","stage":2,"issues":{}}
+{"site":"Fabbrica moderna","stage":3,"issues":{}}
+{"site":"Grande stabilimento","stage":4,"issues":{}}
+ERR []
+== park.t.js
+{"worlds":20,"park":488,"bad":[]} ERR []
+== fit.t.js
+{"cases":252,"overhang":0,"eg":[]} ERR []
+== world.t.js
+{}
+
+ERR []
+== access.t.js
+ "checked": 469,
+ "far": {},
+ "eg": []
+} ERR []
+== ground.t.js
+ "notDrawn": 0,
+ "examples": []
+}
+ERR []
+== preload.t.js
+listed 165 asked 165 pending 0 bad [] not listed [] listed but gone [] ERR []
+== walls.t.js
+{}
+ERR []
+== off.t.js
+ERR []
+== glass.t.js
+{"samples":52338,"nearGlass":0,"inPot":0,"worst":0.30070114973932505,"eg":[]} ERR []
+== r115/marks.t.js
+{"seed":134623,"linesOnOtherRoad_unfiltered":364,"linesOnOtherRoad_drawn":0,"streetEndsNotMeeting":0}
+{"seed":142542,"linesOnOtherRoad_unfiltered":253,"linesOnOtherRoad_drawn":0,"streetEndsNotMeeting":0}
+{"seed":150461,"linesOnOtherRoad_unfiltered":248,"linesOnOtherRoad_drawn":0,"streetEndsNotMeeting":0}
+ERR []

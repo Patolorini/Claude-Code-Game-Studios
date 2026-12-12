@@ -1,0 +1,34 @@
+== run-all.sh
+ok   qa.js: sandbox skills -> ok ERRORS 0 
+ok   qa2.js: ERRORS 0  
+ok   vis.t.js: {"site":"Grande stabilimento","stage":4,"issues":{}} ERR [] 
+ok   walls.t.js: {} ERR [] 
+ok   off.t.js: ERR [] 
+ok   preload.t.js: listed 201 asked 201 pending 0 bad [] not listed [] listed but gone [] ERR [] 
+
+{
+ "table": [
+  "T: Troncatrice a cinghia / Tronc. cinghia | Troncatrice elettrica / Tronc. elettrica | Troncatrice semiautomatica / Tronc. semiaut. | Troncatrice CNC / Tronc. CNC | Cella di taglio robotizzata / Cella taglio",
+  "L: Tornio a cinghie / Tornio cinghie | Tornio parallelo / Tornio parallelo | Tornio CNC / Tornio CNC | Centro di tornitura / Centro tornitura | Cella di tornitura robotizzata / Cella tornitura",
+  "F: Fresatrice a cinghie / Fresa cinghie | Fresatrice universale / Fresa universale | Fresatrice CNC / Fresa CNC | Centro di lavoro verticale / Centro verticale | Cella di fresatura robotizzata / Cella fresatura",
+  "D: Trapano a cinghia / Trapano cinghia | Trapano a colonna / Trapano colonna | Foratrice CNC / Forat. CNC | Foratrice a portale CNC / Forat. portale | Cella di foratura robotizzata / Cella foratura",
+  "X: Fresalesatrice a cinghie / Fresales. cinghie | Fresatrice a copiare / Fresa a copiare | Centro di lavoro a 3 assi / Centro 3 assi | Centro di lavoro a 5 assi / Centro 5 assi | Cella a 5 assi robotizzata / Cella 5 assi"
+ ],
+ "sentences": [
+  "La Troncatrice a cinghia è troppo vecchia: toccala e sostituiscila. Troncatrice a cinghia venduta, sulla Troncatrice a cinghia, con una nuova",
+  "La Cella di taglio robotizzata è troppo vecchia: toccala e sostituiscila. Cella di taglio robotizzata venduta, sulla Cella di taglio robotizzata, con una nuova",
+  "Il Tornio a cinghie è troppo vecchio: toccalo e sostituiscilo. Tornio a cinghie venduto, sul Tornio a cinghie, con un nuovo",
+  "La Cella di tornitura robotizzata è troppo vecchia: toccala e sostituiscila. Cella di tornitura robotizzata venduta, sulla Cella di tornitura robotizzata, con una nuova",
+  "La Fresatrice a cinghie è troppo vecchia: toccala e sostituiscila. Fresatrice a cinghie venduta, sulla Fresatrice a cinghie, con una nuova",
+  "La Cella di fresatura robotizzata è troppo vecchia: toccala e sostituiscila. Cella di fresatura robotizzata venduta, sulla Cella di fresatura robotizzata, con una nuova",
+  "Il Trapano a cinghia è troppo vecchio: toccalo e sostituiscilo. Trapano a cinghia venduto, sul Trapano a cinghia, con un nuovo",
+  "La Cella di foratura robotizzata è troppo vecchia: toccala e sostituiscila. Cella di foratura robotizzata venduta, sulla Cella di foratura robotizzata, con una nuova",
+  "La Fresalesatrice a cinghie è troppo vecchia: toccala e sostituiscila. Fresalesatrice a cinghie venduta, sulla Fresalesatrice a cinghie, con una nuova",
+  "La Cella a 5 assi robotizzata è troppo vecchia: toccala e sostituiscila. Cella a 5 assi robotizzata venduta, sulla Cella a 5 assi robotizzata, con una nuova"
+ ],
+ "tSay": [
+  "La Troncatrice lavora; pezzi dalla Troncatrice; qualità della Troncatrice",
+  "Il Tornio lavora; pezzi dal Tornio; qualità del Tornio",
+  "Il Centro di lavoro lavora; pezzi dal Centro di lavoro; qualità del Centro di lavoro"
+ ],
+ 

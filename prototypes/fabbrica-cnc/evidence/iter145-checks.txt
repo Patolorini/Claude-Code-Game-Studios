@@ -1,0 +1,23 @@
+back145:
+{
+ "officeNoBack": true,
+ "toStore": "store",
+ "storeHasBack": true,
+ "backToOffice": "office",
+ "officeAfterBack": true,
+ "toOffice": "office",
+ "escToStore": "store",
+ "escCloses": null,
+ "schemaNames": "coinsChip,calendar,timeStop,speed0,speed1,speed2,crewChip,stockChip,powerChip,goalChip,hud0,hud1,hud2,crew,office,recipes,skills,schema,townBtn,sitePrev,siteNext,shop,close,scLines,scCrew,scDemo,scRack,scPc,scPow,scWh",
+ "toRecipes": "recipes",
+ "recipesHasBack": true,
+ "backToSchema": "schema",
+ "crossCloses": null,
+ "chain": "office",
+ "chainBack1": "office",
+ "chainBack2": "office",
+ "noClose": [],
+ "ERR": []
+}
+toast145:
+{"queue":"uno,tre,quattro","onlyFirstDecays":true,"heldByBanner":true,"ERR":[]}

@@ -1,0 +1,334 @@
+[
+ {
+  "s": "I pezzi finiti arrivano in magazzino e vanno alla commessa: a fine commessa arriva il premio.",
+  "lines": "99>6206>6320",
+  "over": 672,
+  "box": 210,
+  "scr": [
+   "office-buy",
+   "office-jobs"
+  ]
+ },
+ {
+  "s": "Una linea è una fila di macchine: dal banco barre, in ordine, fino alla cassa. L'ordine decide il pezzo.",
+  "lines": "99>3730>3793",
+  "over": 357,
+  "box": 180,
+  "scr": [
+   "recipes-book",
+   "recipes-lines"
+  ]
+ },
+ {
+  "s": "Ufficio · Acquisti · Grande stabilimento",
+  "lines": "97>3102>6312",
+  "over": 257,
+  "box": 74,
+  "scr": [
+   "shop2",
+   "office-buy"
+  ]
+ },
+ {
+  "s": "Magazzino · Grande stabilimento",
+  "lines": "97>3102>6282",
+  "over": 217,
+  "box": 74,
+  "scr": [
+   "ledger",
+   "store"
+  ]
+ },
+ {
+  "s": "Squadra · 26 persone in 5 sedi",
+  "lines": "97>3102>3506",
+  "over": 200,
+  "box": 74,
+  "scr": [
+   "schema",
+   "crew",
+   "crew-tab0",
+   "crew-tab1",
+   "crew-tab2",
+   "crew-tab3",
+   "crew-tab4"
+  ]
+ },
+ {
+  "s": "Schema · Grande stabilimento",
+  "lines": "97>3102>2839",
+  "over": 199,
+  "box": 74,
+  "scr": [
+   "recipes-lines",
+   "schema"
+  ]
+ },
+ {
+  "s": "Giorno 1 di 30 · mancano 30 giorni alla fine del mese · \"Previsto\" = continuando con il ritmo di questo mese",
+  "lines": "99>2930>6863",
+  "over": 167,
+  "box": 620,
+  "scr": [
+   "office-jobs",
+   "ledger"
+  ]
+ },
+ {
+  "s": "occupata in un'altra linea",
+  "lines": "99>3787",
+  "over": 163,
+  "box": 100,
+  "scr": [
+   "recipes-book",
+   "recipes-lines"
+  ]
+ },
+ {
+  "s": "+0 al minuto · bilancio ▸",
+  "lines": "99>3209>6849",
+  "over": 159,
+  "box": 46,
+  "scr": [
+   "recipes-lines",
+   "schema",
+   "crew-tab4",
+   "skills",
+   "skills-ch_gen",
+   "skills-ch_T",
+   "skills-ch_L",
+   "skills-ch_F",
+   "skills-ch_D",
+   "skills-ch_X",
+   "skills-ch_map"
+  ]
+ },
+ {
+  "s": "Abilità · tutto sbloccato!",
+  "lines": "97>3102>2279",
+  "over": 158,
+  "box": 74,
+  "scr": [
+   "crew-tab4",
+   "skills",
+   "skills-ch_gen",
+   "skills-ch_T",
+   "skills-ch_L",
+   "skills-ch_F",
+   "skills-ch_D",
+   "skills-ch_X",
+   "skills-ch_map"
+  ]
+ },
+ {
+  "s": "Ufficio · Commesse",
+  "lines": "97>3102>6312",
+  "over": 129,
+  "box": 74,
+  "scr": [
+   "office-buy",
+   "office-jobs"
+  ]
+ },
+ {
+  "s": "non ce l'hai qui",
+  "lines": "99>3787",
+  "over": 102,
+  "box": 18,
+  "scr": [
+   "recipes-book",
+   "recipes-lines"
+  ]
+ },
+ {
+  "s": "Obiettivi completati",
+  "lines": "99>3335>3225",
+  "over": 86,
+  "box": 230,
+  "scr": [
+   "recipes-book",
+   "recipes-lines",
+   "calendar",
+   "power"
+  ]
+ },
+ {
+  "s": "Grande stabilimento",
+  "lines": "97>5450>6847",
+  "over": 77,
+  "box": 180,
+  "scr": [
+   "city"
+  ]
+ },
+ {
+  "s": "5000k",
+  "lines": "97>3208>6849",
+  "over": 76,
+  "box": 46,
+  "scr": [
+   "office-buy",
+   "office-jobs",
+   "schema",
+   "crew",
+   "crew-tab0",
+   "crew-tab1",
+   "crew-tab2",
+   "crew-tab3",
+   "crew-tab4",
+   "tools",
+   "calendar"
+  ]
+ },
+ {
+  "s": "Pausa",
+  "lines": "104>6881>6956",
+  "over": 72,
+  "box": 180,
+  "scr": [
+   "pause"
+  ]
+ },
+ {
+  "s": "Calendario",
+  "lines": "97>3102>6490",
+  "over": 70,
+  "box": 74,
+  "scr": [
+   "tools",
+   "calendar"
+  ]
+ },
+ {
+  "s": "Cella di tornitura",
+  "lines": "97>143>3386",
+  "over": 62,
+  "box": 99,
+  "scr": [
+   "play",
+   "shop0"
+  ]
+ },
+ {
+  "s": "Negozio",
+  "lines": "97>3102>3367",
+  "over": 52,
+  "box": 74,
+  "scr": [
+   "play",
+   "shop0",
+   "shop1",
+   "shop2"
+  ]
+ },
+ {
+  "s": "ce l'hai libera",
+  "lines": "99>3787",
+  "over": 39,
+  "box": 72,
+  "scr": [
+   "recipes-book",
+   "recipes-lines"
+  ]
+ },
+ {
+  "s": "Marzo · Anno 1",
+  "lines": "97>6494>6518",
+  "over": 28,
+  "box": 620,
+  "scr": [
+   "tools",
+   "calendar"
+  ]
+ },
+ {
+  "s": "tocca: magazzino",
+  "lines": "99>2872>6862",
+  "over": 25,
+  "box": 72,
+  "scr": [
+   "recipes-lines",
+   "schema"
+  ]
+ },
+ {
+  "s": "Squadra",
+  "lines": "99>3236>3265",
+  "over": 24,
+  "box": 90,
+  "scr": [
+   "shop2",
+   "office-buy"
+  ]
+ },
+ {
+  "s": "08:15",
+  "lines": "97>6625>6642",
+  "over": 21,
+  "box": 86,
+  "scr": [
+   "city"
+  ]
+ },
+ {
+  "s": "Centrale elettrica · Grande stabilimento",
+  "lines": "97>3102>3016",
+  "over": 19,
+  "box": 620,
+  "scr": [
+   "calendar",
+   "power"
+  ]
+ },
+ {
+  "s": "Ufficio",
+  "lines": "99>3236>3265",
+  "over": 17,
+  "box": 48,
+  "scr": [
+   "city"
+  ]
+ },
+ {
+  "s": "1/2",
+  "lines": "97>6357>6366",
+  "over": 13,
+  "box": 72,
+  "scr": [
+   "shop2",
+   "office-buy"
+  ]
+ },
+ {
+  "s": "10/10",
+  "lines": "99>2323>6856",
+  "over": 11,
+  "box": 18,
+  "scr": [
+   "crew-tab4",
+   "skills",
+   "skills-ch_X",
+   "skills-ch_map"
+  ]
+ },
+ {
+  "s": "pezzo nuovo",
+  "lines": "99>6237",
+  "over": 7,
+  "box": 66,
+  "scr": [
+   "office-buy",
+   "office-jobs"
+  ]
+ },
+ {
+  "s": "ancora 3 commesse per crescere",
+  "lines": "99>6204>6320",
+  "over": 5,
+  "box": 270,
+  "scr": [
+   "office-buy",
+   "office-jobs"
+  ]
+ }
+]

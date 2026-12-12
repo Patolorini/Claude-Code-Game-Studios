@@ -1,0 +1,19 @@
+{"sequences":167,"pictures":835,"kinds":{"recipe":75,"reject":760},"missing":[]} ERR []
+== qa.js
+sandbox skills -> ok
+ERRORS 0
+== qa2.js
+ERRORS 0 
+== vis.t.js
+{"site":"Grande stabilimento","stage":4,"issues":{}}
+ERR []
+== walls.t.js
+}
+ERR []
+== off.t.js
+ERR []
+== preload.t.js
+listed 201 asked 201 pending 0 bad [] not listed [] listed but gone [] ERR []
+== r115/parts.t.js
+pictures {"pictures":80,"missing":[]}
+factory {"benches":[[4,0,"acc"],[6,0,"ott"],[8,0,"tit"],[10,0,"all"],[12,0,"inx"]],"placed":["T:TFLD/ott","L:TLX/acc","F:TFDX/tit","D:TFD/inx","X:TLFDX/all"]} ERR []
